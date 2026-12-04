@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="88dp" android:layout_height="88dp"
+    android:background="@drawable/bg_bubble" android:gravity="center" android:orientation="vertical">
+    <TextView android:id="@+id/bubble_speed" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="--" android:textColor="@color/white"
+        android:textSize="28sp" android:textStyle="bold"/>
+    <TextView android:id="@+id/bubble_limit" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="@string/unit_kmh"
+        android:textColor="@color/white" android:textSize="11sp"/>
+</LinearLayout>

@@ -1,0 +1,63 @@
+<resources>
+    <string name="app_name">DriverSafe</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="speed_content_description">Tốc độ hiện tại %1$d km/h</string>
+
+    <string name="hz_camera">Camera giao thông</string>
+    <string name="hz_camera_limit">Camera, giới hạn %1$d km/h</string>
+    <string name="hz_camera_redlight">Camera phạt vượt đèn đỏ</string>
+    <string name="hz_camera_enforcement">Camera phạt nguội</string>
+    <string name="hz_speed_limit">Biển giới hạn %1$d km/h</string>
+    <string name="hz_no_overtaking_start">Bắt đầu cấm vượt</string>
+    <string name="hz_no_overtaking_end">Hết cấm vượt</string>
+    <string name="hz_residential_start">Bắt đầu khu dân cư</string>
+    <string name="hz_residential_end">Hết khu dân cư</string>
+    <string name="hz_traffic_light">Đèn tín hiệu</string>
+    <string name="hz_pedestrian">Đường người đi bộ</string>
+    <string name="hz_rail_crossing">Giao cắt đường sắt</string>
+    <string name="hz_tunnel">Hầm đường bộ</string>
+    <string name="hz_toll">Trạm thu phí</string>
+    <string name="hz_rest_stop">Trạm dừng nghỉ</string>
+
+    <string name="announce_ahead">Phía trước %1$d mét, %2$s</string>
+    <string name="announce_overspeed">Bạn đang vượt quá tốc độ cho phép %1$d km/h</string>
+    <string name="announce_underspeed">Bạn đang chạy dưới tốc độ tối thiểu %1$d km/h</string>
+    <string name="announce_rest">Bạn đã lái xe liên tục %1$d phút, hãy dừng nghỉ</string>
+
+    <string name="notif_waiting_gps">Đang chờ tín hiệu GPS…</string>
+    <string name="notif_gps_off">GPS đang tắt</string>
+    <string name="notif_title">DriverSafe đang theo dõi hành trình</string>
+    <string name="notif_speed">Tốc độ: %1$d km/h</string>
+    <string name="notif_speed_limit">Tốc độ: %1$d km/h · Giới hạn: %2$d km/h</string>
+    <string name="channel_driving">Theo dõi lái xe</string>
+    <string name="action_stop">Dừng</string>
+    <string name="action_start">Bắt đầu</string>
+    <string name="action_settings">Cài đặt</string>
+
+    <string name="location_required">Cần quyền vị trí để đo tốc độ và cảnh báo</string>
+    <string name="overlay_required">Hãy cấp quyền hiển thị trên ứng dụng khác để dùng bong bóng nổi và hộp thoại cảnh báo</string>
+    <string name="channel_alerts">Cảnh báo</string>
+    <string name="alert_overspeed_title">Vượt tốc độ</string>
+    <string name="alert_underspeed_title">Dưới tốc độ tối thiểu</string>
+    <string name="alert_rest_title">Nghỉ ngơi</string>
+    <string name="setting_alert_popup">Hiện cảnh báo dạng hộp thoại đè lên ứng dụng khác</string>
+    <string name="limit_value">Giới hạn: %1$d km/h</string>
+    <string name="limit_unknown">Giới hạn: --</string>
+    <string name="min_limit_value">Tối thiểu: %1$d km/h</string>
+    <string name="osm_attribution">Dữ liệu camera và tốc độ đường © OpenStreetMap contributors (ODbL)</string>
+    <string name="next_hazard">%1$s · %2$d m</string>
+    <string name="no_hazard">Không có cảnh báo phía trước</string>
+    <string name="driving_time">Thời gian lái: %1$s</string>
+    <string name="status_idle">Chưa bắt đầu</string>
+    <string name="status_running">Đang theo dõi</string>
+
+    <string name="settings_title">Cài đặt</string>
+    <string name="setting_voice">Cảnh báo bằng giọng nói</string>
+    <string name="setting_beep">Bíp khi vượt tốc độ</string>
+    <string name="setting_overlay">Bong bóng tốc độ nổi</string>
+    <string name="setting_keep_screen">Giữ màn hình luôn sáng</string>
+    <string name="setting_osm_download">Tải camera và tốc độ tối đa/tối thiểu từ OpenStreetMap</string>
+    <string name="setting_tolerance">Dung sai vượt tốc: %1$d km/h</string>
+    <string name="setting_warn_distance">Khoảng cách cảnh báo: %1$d m</string>
+    <string name="setting_rest">Nhắc nghỉ sau: %1$d phút (0 = tắt)</string>
+</resources>

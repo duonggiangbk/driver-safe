@@ -1,0 +1,30 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_horizontal" android:orientation="vertical" android:padding="24dp">
+        <com.example.driversafe.ui.main.SpeedometerView android:id="@+id/speedometer"
+            android:layout_width="match_parent" android:layout_height="300dp"/>
+        <TextView android:id="@+id/limit_text" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:text="@string/limit_unknown" android:textColor="@color/text_primary" android:textSize="20sp"/>
+        <TextView android:id="@+id/min_limit_text" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:textColor="@color/text_primary" android:textSize="18sp" android:visibility="gone"/>
+        <TextView android:id="@+id/hazard_text" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center"
+            android:text="@string/no_hazard" android:textColor="@color/warn_amber" android:textSize="18sp"
+            android:textStyle="bold"/>
+        <TextView android:id="@+id/time_text" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:textColor="@color/text_secondary" android:textSize="16sp"/>
+        <TextView android:id="@+id/status_text" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:text="@string/status_idle" android:textColor="@color/text_secondary"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/start_stop"
+            android:layout_width="match_parent" android:layout_height="64dp" android:layout_marginTop="24dp"
+            android:text="@string/action_start" android:textSize="18sp"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:gravity="center" android:text="@string/osm_attribution"
+            android:textColor="@color/text_secondary" android:textSize="11sp"/>
+    </LinearLayout>
+</ScrollView>

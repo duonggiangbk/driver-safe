@@ -1,0 +1,33 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_voice"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_beep"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_beep"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_overlay"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_overlay"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_alert_popup"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_alert_popup"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_keep_screen"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_keep_screen"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_osm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+            android:text="@string/setting_osm_download"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/osm_attribution" android:textSize="12sp"/>
+        <TextView android:id="@+id/label_tolerance" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:textSize="16sp"/>
+        <SeekBar android:id="@+id/seek_tolerance" android:layout_width="match_parent"
+            android:layout_height="48dp"/>
+        <TextView android:id="@+id/label_warn_distance" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:textSize="16sp"/>
+        <SeekBar android:id="@+id/seek_warn_distance" android:layout_width="match_parent"
+            android:layout_height="48dp"/>
+        <TextView android:id="@+id/label_rest" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:textSize="16sp"/>
+        <SeekBar android:id="@+id/seek_rest" android:layout_width="match_parent"
+            android:layout_height="48dp"/>
+    </LinearLayout>
+</ScrollView>

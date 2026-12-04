@@ -1,0 +1,45 @@
+package com.example.driversafe.data;
+
+import com.example.driversafe.R;
+import com.example.driversafe.data.*;
+import com.example.driversafe.domain.*;
+import com.example.driversafe.service.*;
+import com.example.driversafe.ui.*;
+import com.example.driversafe.ui.main.*;
+import com.example.driversafe.ui.settings.*;
+
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public final class Prefs {
+    private static final String FILE = "driversafe_prefs";
+    public static final String KEY_VOICE = "voice";
+    public static final String KEY_OVERSPEED_BEEP = "overspeed_beep";
+    public static final String KEY_TOLERANCE = "tolerance";
+    public static final String KEY_WARN_DISTANCE = "warn_distance";
+    public static final String KEY_OVERLAY = "overlay";
+    public static final String KEY_KEEP_SCREEN = "keep_screen";
+    public static final String KEY_REST_MINUTES = "rest_minutes";
+    public static final String KEY_OSM_DOWNLOAD = "osm_download";
+    public static final String KEY_ALERT_POPUP = "alert_popup";
+
+    private final SharedPreferences sp;
+
+    public Prefs(Context context) {
+        sp = context.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    public boolean voice() { return sp.getBoolean(KEY_VOICE, true); }
+    public boolean overspeedBeep() { return sp.getBoolean(KEY_OVERSPEED_BEEP, true); }
+    public int toleranceKmh() { return sp.getInt(KEY_TOLERANCE, 5); }
+    public int warnDistanceM() { return sp.getInt(KEY_WARN_DISTANCE, 500); }
+    public boolean overlay() { return sp.getBoolean(KEY_OVERLAY, false); }
+    public boolean keepScreen() { return sp.getBoolean(KEY_KEEP_SCREEN, true); }
+    public int restMinutes() { return sp.getInt(KEY_REST_MINUTES, 120); }
+    public boolean osmDownload() { return sp.getBoolean(KEY_OSM_DOWNLOAD, true); }
+    public boolean alertPopup() { return sp.getBoolean(KEY_ALERT_POPUP, true); }
+
+    public void putBoolean(String key, boolean value) { sp.edit().putBoolean(key, value).apply(); }
+    public void putInt(String key, int value) { sp.edit().putInt(key, value).apply(); }
+}
