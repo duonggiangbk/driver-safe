@@ -56,7 +56,7 @@ public class DrivingService extends Service implements LocationListener {
 
     private static final String CHANNEL_ID = "driving";
     private static final int NOTIFICATION_ID = 1;
-    private static final String ALERT_CHANNEL_ID = "alerts";
+    private static final String ALERT_CHANNEL_ID = "alerts_v2";
     private static final int ALERT_NOTIFICATION_ID = 2;
     private static final long ALERT_TIMEOUT_MS = 8_000;
     private static final long FIX_TIMEOUT_MS = 10_000;
