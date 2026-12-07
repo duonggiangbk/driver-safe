@@ -15,8 +15,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
@@ -56,6 +59,12 @@ public class DrivingService extends Service implements LocationListener {
     private static final String TAG = "DrivingService";
     public static final String ACTION_START = "com.example.driversafe.START";
     public static final String ACTION_STOP = "com.example.driversafe.STOP";
+    /** Debug builds only: drive a fake GPS route. Extras: route="lat,lng;lat,lng;..." or lat/lng/bearing/dist, speed (km/h). */
+    public static final String ACTION_SIM_START = "com.example.driversafe.SIM_START";
+    /** Debug builds only: change simulated speed. Extra: speed (km/h). */
+    public static final String ACTION_SIM_SPEED = "com.example.driversafe.SIM_SPEED";
+    /** Debug builds only: stop simulation and resume real GPS. */
+    public static final String ACTION_SIM_STOP = "com.example.driversafe.SIM_STOP";
 
     private static final String CHANNEL_ID = "driving";
     private static final int NOTIFICATION_ID = 1;
@@ -107,6 +116,8 @@ public class DrivingService extends Service implements LocationListener {
     private long drivingMillis;
     private long lastRestReminderMillis;
     private int lastNotifiedSpeed = -1;
+    private GpsSimulator simulator;
+    @Nullable private BroadcastReceiver simReceiver;
 
     public static void start(Context context) {
         Intent i = new Intent(context, DrivingService.class).setAction(ACTION_START);
@@ -150,6 +161,89 @@ public class DrivingService extends Service implements LocationListener {
         } catch (RuntimeException e) {
             Log.w(TAG, "ToneGenerator unavailable", e);
         }
+        simulator = new GpsSimulator(handler, this::onLocationChanged, () -> {
+            if (running) requestGpsUpdates();
+        });
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            simReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    handleSimulation(intent);
+                }
+            };
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(ACTION_SIM_START);
+            filter.addAction(ACTION_SIM_SPEED);
+            filter.addAction(ACTION_SIM_STOP);
+            ContextCompat.registerReceiver(this, simReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+        }
+    }
+
+    private void handleSimulation(Intent intent) {
+        String action = intent.getAction();
+        if (ACTION_SIM_STOP.equals(action)) {
+            boolean wasActive = simulator.isActive();
+            simulator.stop();
+            if (wasActive && running) requestGpsUpdates();
+            return;
+        }
+        float speed = parseFloat(intent.getStringExtra("speed"), 60f);
+        if (ACTION_SIM_SPEED.equals(action)) {
+            simulator.setSpeed(speed);
+            return;
+        }
+        if (!running) {
+            Log.w(TAG, "SIM_START ignored: driving not started");
+            return;
+        }
+        List<double[]> route = new ArrayList<>();
+        String spec = intent.getStringExtra("route");
+        if (spec != null) {
+            for (String pair : spec.split(";")) {
+                String[] p = pair.trim().split(",");
+                if (p.length == 2) {
+                    double lat = parseDouble(p[0]), lng = parseDouble(p[1]);
+                    if (!Double.isNaN(lat) && !Double.isNaN(lng)) route.add(new double[]{lat, lng});
+                }
+            }
+        } else {
+            double lat = parseDouble(intent.getStringExtra("lat"));
+            double lng = parseDouble(intent.getStringExtra("lng"));
+            if (!Double.isNaN(lat) && !Double.isNaN(lng)) {
+                double bearing = parseFloat(intent.getStringExtra("bearing"), 0f);
+                double dist = parseFloat(intent.getStringExtra("dist"), 2000f);
+                route.add(new double[]{lat, lng});
+                route.add(GpsSimulator.destination(lat, lng, bearing, dist));
+            }
+        }
+        if (route.size() < 2) {
+            Log.w(TAG, "SIM_START needs route=\"lat,lng;lat,lng\" or lat/lng/bearing");
+            return;
+        }
+        locationManager.removeUpdates(this);
+        simulator.start(route, speed);
+    }
+
+    private static float parseFloat(@Nullable String s, float fallback) {
+        double v = parseDouble(s);
+        return Double.isNaN(v) ? fallback : (float) v;
+    }
+
+    private static double parseDouble(@Nullable String s) {
+        if (s == null) return Double.NaN;
+        try {
+            return Double.parseDouble(s.trim());
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private void requestGpsUpdates() {
+        try {
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
+        } catch (SecurityException | IllegalArgumentException e) {
+            Log.e(TAG, "GPS updates unavailable", e);
+        }
     }
 
     @Override
@@ -192,11 +286,7 @@ public class DrivingService extends Service implements LocationListener {
         lastFixElapsed = 0;
         lastRoadLimit = 0;
         streetName = null;
-        try {
-            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
-        } catch (SecurityException | IllegalArgumentException e) {
-            Log.e(TAG, "GPS updates unavailable", e);
-        }
+        requestGpsUpdates();
         handler.post(watchdog);
         if ((prefs.overlay() || prefs.alertPopup()) && Settings.canDrawOverlays(this)) {
             startService(new Intent(this, OverlayService.class));
@@ -206,6 +296,7 @@ public class DrivingService extends Service implements LocationListener {
 
     private void stopDriving() {
         running = false;
+        simulator.stop();
         handler.removeCallbacks(watchdog);
         locationManager.removeUpdates(this);
         stopService(new Intent(this, OverlayService.class));
@@ -488,6 +579,11 @@ public class DrivingService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         running = false;
+        simulator.stop();
+        if (simReceiver != null) {
+            unregisterReceiver(simReceiver);
+            simReceiver = null;
+        }
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
         locationManager.removeUpdates(this);
