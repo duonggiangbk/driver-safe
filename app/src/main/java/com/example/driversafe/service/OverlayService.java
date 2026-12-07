@@ -4,6 +4,7 @@ import com.example.driversafe.R;
 import com.example.driversafe.data.Prefs;
 import com.example.driversafe.domain.DrivingAlert;
 import com.example.driversafe.domain.DrivingState;
+import com.example.driversafe.ui.main.LimitSignView;
 import com.example.driversafe.ui.main.MainActivity;
 import com.example.driversafe.ui.main.SpeedometerView;
 
@@ -39,7 +40,8 @@ public class OverlayService extends Service {
     private WindowManager windowManager;
     private View bubble;
     private TextView speedText;
-    private TextView limitText;
+    private TextView unitText;
+    private LimitSignView sign;
     private WindowManager.LayoutParams params;
 
     @Override
@@ -71,8 +73,9 @@ public class OverlayService extends Service {
         View v = LayoutInflater.from(this).inflate(R.layout.overlay_alert, null);
         ((TextView) v.findViewById(R.id.alert_title)).setText(alert.title);
         ((TextView) v.findViewById(R.id.alert_text)).setText(alert.text);
-        v.setBackgroundResource(alert.level == DrivingAlert.Level.CRITICAL
-                ? R.drawable.bg_alert_red : R.drawable.bg_alert_amber);
+        boolean critical = alert.level == DrivingAlert.Level.CRITICAL;
+        v.setBackgroundResource(critical ? R.drawable.bg_alert_red : R.drawable.bg_alert_amber);
+        ((TextView) v.findViewById(R.id.alert_icon)).setTextColor(critical ? 0xFFFF3B30 : 0xFFFFB020);
         v.setOnClickListener(x -> removePopup());
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -82,7 +85,16 @@ public class OverlayService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        lp.y = Math.round(SpeedometerView.dp(this, 24));
+        int popupY = Math.round(SpeedometerView.dp(this, 24));
+        if (bubble != null && params != null && bubble.getHeight() > 0) {
+            int bubbleTop = params.y;
+            int bubbleBottom = bubbleTop + bubble.getHeight();
+            int estimatedPopupHeight = Math.round(SpeedometerView.dp(this, 96));
+            if (popupY < bubbleBottom && popupY + estimatedPopupHeight > bubbleTop) {
+                popupY = bubbleBottom + Math.round(SpeedometerView.dp(this, 12));
+            }
+        }
+        lp.y = popupY;
         lp.windowAnimations = android.R.style.Animation_Toast;
         try {
             windowManager.addView(v, lp);
@@ -106,9 +118,11 @@ public class OverlayService extends Service {
 
     @SuppressLint({"InflateParams", "ClickableViewAccessibility"})
     private void addBubble() {
-        bubble =  LayoutInflater.from(this).inflate(R.layout.overlay_bubble, null);
+        bubble = LayoutInflater.from(this).inflate(R.layout.overlay_bubble, null);
         speedText = bubble.findViewById(R.id.bubble_speed);
-        limitText = bubble.findViewById(R.id.bubble_limit);
+        unitText = bubble.findViewById(R.id.bubble_unit);
+        sign = bubble.findViewById(R.id.bubble_sign);
+        sign.setShowPost(false);
 
         params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -119,7 +133,7 @@ public class OverlayService extends Service {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = Math.round(SpeedometerView.dp(this, 16));
-        params.y = Math.round(SpeedometerView.dp(this, 120));
+        params.y = Math.round(getResources().getDisplayMetrics().heightPixels * 0.28f);
 
         final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
         bubble.setOnTouchListener(new View.OnTouchListener() {
@@ -167,12 +181,13 @@ public class OverlayService extends Service {
         if (bubble == null) return;
         speedText.setText(s.hasFix ? String.valueOf(s.speedKmh) : "--");
         if (s.limitKmh > 0) {
-            limitText.setVisibility(View.VISIBLE);
-            limitText.setText(String.valueOf(s.limitKmh));
+            sign.setLimit(s.limitKmh, s.overSpeed);
+            sign.setVisibility(View.VISIBLE);
         } else {
-            limitText.setVisibility(View.GONE);
+            sign.setVisibility(View.GONE);
         }
-        bubble.setBackgroundResource(s.overSpeed ? R.drawable.bg_bubble_alert : R.drawable.bg_bubble);
+        unitText.setTextColor(s.overSpeed ? 0xFFFF6B60 : getColor(R.color.lime));
+        bubble.setBackgroundResource(s.overSpeed ? R.drawable.bg_pip_alert : R.drawable.bg_pip);
     }
 
     @Override

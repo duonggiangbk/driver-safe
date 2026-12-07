@@ -21,7 +21,8 @@ public final class Prefs {
     public static final String KEY_OVERLAY = "overlay";
     public static final String KEY_KEEP_SCREEN = "keep_screen";
     public static final String KEY_REST_MINUTES = "rest_minutes";
-    public static final String KEY_OSM_DOWNLOAD = "osm_download";
+    public static final String KEY_PITCH_OFFSET = "pitch_offset";
+    public static final String KEY_ROLL_OFFSET = "roll_offset";
     public static final String KEY_ALERT_POPUP = "alert_popup";
 
     private final SharedPreferences sp;
@@ -37,7 +38,11 @@ public final class Prefs {
     public boolean overlay() { return sp.getBoolean(KEY_OVERLAY, false); }
     public boolean keepScreen() { return sp.getBoolean(KEY_KEEP_SCREEN, true); }
     public int restMinutes() { return sp.getInt(KEY_REST_MINUTES, 120); }
-    public boolean osmDownload() { return sp.getBoolean(KEY_OSM_DOWNLOAD, true); }
+    public float pitchOffset() { return sp.getFloat(KEY_PITCH_OFFSET, 0f); }
+    public float rollOffset() { return sp.getFloat(KEY_ROLL_OFFSET, 0f); }
+    public void putTiltOffset(float pitch, float roll) {
+        sp.edit().putFloat(KEY_PITCH_OFFSET, pitch).putFloat(KEY_ROLL_OFFSET, roll).apply();
+    }
     public boolean alertPopup() { return sp.getBoolean(KEY_ALERT_POPUP, true); }
 
     public void putBoolean(String key, boolean value) { sp.edit().putBoolean(key, value).apply(); }

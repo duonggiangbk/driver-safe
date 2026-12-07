@@ -20,7 +20,6 @@ public class SettingsViewModel extends AndroidViewModel {
     public boolean overlay() { return prefs.overlay(); }
     public boolean alertPopup() { return prefs.alertPopup(); }
     public boolean keepScreen() { return prefs.keepScreen(); }
-    public boolean osmDownload() { return prefs.osmDownload(); }
     public int toleranceKmh() { return prefs.toleranceKmh(); }
     public int warnDistanceM() { return prefs.warnDistanceM(); }
     public int restMinutes() { return prefs.restMinutes(); }

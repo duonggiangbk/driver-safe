@@ -1,10 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="88dp" android:layout_height="88dp"
-    android:background="@drawable/bg_bubble" android:gravity="center" android:orientation="vertical">
-    <TextView android:id="@+id/bubble_speed" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:text="--" android:textColor="@color/white"
-        android:textSize="28sp" android:textStyle="bold"/>
-    <TextView android:id="@+id/bubble_limit" android:layout_width="wrap_content"
-        android:layout_height="wrap_content" android:text="@string/unit_kmh"
-        android:textColor="@color/white" android:textSize="11sp"/>
+    android:layout_width="wrap_content"     android:layout_height="83dp"
+        android:minWidth="83dp" android:background="@drawable/bg_pip"
+    android:elevation="6dp" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="18dp" android:paddingEnd="10dp">
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="center_horizontal" android:orientation="vertical" android:minWidth="52dp">
+        <TextView android:id="@+id/bubble_speed" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="--" android:textColor="@color/white"
+            android:textSize="34sp" android:textStyle="bold" android:includeFontPadding="false"
+            android:fontFeatureSettings="tnum"/>
+        <TextView android:id="@+id/bubble_unit" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/unit_kmh"
+            android:textColor="@color/lime" android:textSize="13sp" android:textStyle="bold"
+            android:includeFontPadding="false"/>
+    </LinearLayout>
+    <com.example.driversafe.ui.main.LimitSignView android:id="@+id/bubble_sign"
+        android:layout_width="62dp" android:layout_height="62dp"
+        android:layout_marginStart="13dp" android:visibility="gone"/>
+    <Space android:id="@+id/bubble_pad" android:layout_width="8dp" android:layout_height="1dp"/>
 </LinearLayout>

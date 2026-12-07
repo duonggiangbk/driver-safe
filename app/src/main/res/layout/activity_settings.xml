@@ -12,9 +12,6 @@
             android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_alert_popup"/>
         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_keep_screen"
             android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_keep_screen"/>
-        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_osm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
-            android:text="@string/setting_osm_download"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/osm_attribution" android:textSize="12sp"/>
         <TextView android:id="@+id/label_tolerance" android:layout_width="match_parent"

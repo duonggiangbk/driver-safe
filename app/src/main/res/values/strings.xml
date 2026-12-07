@@ -7,6 +7,11 @@
     <string name="hz_camera_limit">Camera, giới hạn %1$d km/h</string>
     <string name="hz_camera_redlight">Camera phạt vượt đèn đỏ</string>
     <string name="hz_camera_enforcement">Camera phạt nguội</string>
+    <string name="hz_camera_phone">Camera phạt dùng điện thoại</string>
+    <string name="hz_camera_seatbelt">Camera phạt không thắt dây an toàn</string>
+    <string name="hz_camera_buslane">Camera làn xe buýt</string>
+    <string name="hz_camera_distance">Camera giữ khoảng cách</string>
+    <string name="hz_camera_stop">Camera phạt dừng đỗ</string>
     <string name="hz_speed_limit">Biển giới hạn %1$d km/h</string>
     <string name="hz_no_overtaking_start">Bắt đầu cấm vượt</string>
     <string name="hz_no_overtaking_end">Hết cấm vượt</string>
@@ -23,6 +28,15 @@
     <string name="announce_overspeed">Bạn đang vượt quá tốc độ cho phép %1$d km/h</string>
     <string name="announce_underspeed">Bạn đang chạy dưới tốc độ tối thiểu %1$d km/h</string>
     <string name="announce_rest">Bạn đã lái xe liên tục %1$d phút, hãy dừng nghỉ</string>
+    <string name="announce_camera_near">Chú ý, camera phía trước %1$d mét, giới hạn %2$d km/h</string>
+    <string name="announce_camera_near_nolimit">Chú ý, camera phía trước %1$d mét</string>
+    <string name="announce_next_limit">Biển giới hạn %1$d km/h phía trước %2$d mét</string>
+    <string name="alert_next_limit_title">Biển tốc độ %1$d</string>
+    <string name="auto_camera_dist">Camera %1$d m</string>
+    <string name="auto_sign_dist">Biển %1$d sau %2$d m</string>
+    <string name="auto_speed_title">%1$d km/h · Giới hạn %2$s</string>
+    <string name="auto_waiting_gps">Đang chờ GPS…</string>
+    <string name="auto_idle">Nhấn Play để bắt đầu</string>
 
     <string name="notif_waiting_gps">Đang chờ tín hiệu GPS…</string>
     <string name="notif_gps_off">GPS đang tắt</string>
@@ -44,7 +58,13 @@
     <string name="limit_value">Giới hạn: %1$d km/h</string>
     <string name="limit_unknown">Giới hạn: --</string>
     <string name="min_limit_value">Tối thiểu: %1$d km/h</string>
-    <string name="osm_attribution">Dữ liệu camera và tốc độ đường © OpenStreetMap contributors (ODbL)</string>
+    <string name="osm_attribution">Dữ liệu camera và tốc độ: navbridge / Waze (MIT)</string>
+    <string name="slope_label">Độ dốc</string>
+    <string name="tilt_label">Độ nghiêng</string>
+    <string name="calibrate">Cân bằng</string>
+    <string name="calibrated">Đã cân bằng cảm biến</string>
+    <string name="street_unknown">Đang xác định đường…</string>
+    <string name="limit_none">--</string>
     <string name="next_hazard">%1$s · %2$d m</string>
     <string name="no_hazard">Không có cảnh báo phía trước</string>
     <string name="driving_time">Thời gian lái: %1$s</string>
@@ -56,7 +76,6 @@
     <string name="setting_beep">Bíp khi vượt tốc độ</string>
     <string name="setting_overlay">Bong bóng tốc độ nổi</string>
     <string name="setting_keep_screen">Giữ màn hình luôn sáng</string>
-    <string name="setting_osm_download">Tải camera và tốc độ tối đa/tối thiểu từ OpenStreetMap</string>
     <string name="setting_tolerance">Dung sai vượt tốc: %1$d km/h</string>
     <string name="setting_warn_distance">Khoảng cách cảnh báo: %1$d m</string>
     <string name="setting_rest">Nhắc nghỉ sau: %1$d phút (0 = tắt)</string>

@@ -22,6 +22,8 @@ import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.os.Handler;
@@ -30,6 +32,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -66,19 +69,26 @@ public class DrivingService extends Service implements LocationListener {
     private static final int RESIDENTIAL_LIMIT_KMH = 50;
     private static final float MOVING_KMH = 5f;
     private static final long UNDERSPEED_REPEAT_MS = 15_000;
-    private static final long OSM_RETRY_MS = 60_000;
+    private static final long LOOKAHEAD_MS = 2_000;
+    private static final float CAMERA_NEAR_M = 150f;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private OsmDataSource osm;
-    private int currentTileX = Integer.MIN_VALUE;
-    private int currentTileY = Integer.MIN_VALUE;
-    private volatile boolean osmLoadFailed;
-    private long lastOsmAttempt;
-    private int[] roadLimits = {0, 0};
+    /** Speed limit of the matched navbridge road segment (0 = unknown). */
+    private int lastRoadLimit;
+    @Nullable private String streetName;
     private long lastUnderspeedVoice;
     private final Set<String> announced = new HashSet<>();
+    /** Cameras that already got the short-range ("within 150 m") reminder. */
+    private final Set<String> nearAnnounced = new HashSet<>();
     private final float[] distance = new float[1];
+    private final float[] lookaheadDist = new float[1];
+    private int nextLimitKmh;
+    private int nextLimitDistM;
+    private long lastLookahead;
+    private int lastAnnouncedNextLimit;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
 
     private Prefs prefs;
     private HazardRepository repository;
@@ -112,11 +122,25 @@ public class DrivingService extends Service implements LocationListener {
         super.onCreate();
         prefs = new Prefs(this);
         repository = new HazardRepository(this);
-        osm = new OsmDataSource(this);
         locationManager = getSystemService(LocationManager.class);
         createChannel();
+        audioManager = getSystemService(AudioManager.class);
+        AudioAttributes speech = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+        focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(speech)
+                .build();
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
+            // Navigation-guidance usage routes speech to the car speakers over Android Auto and ducks music.
+            tts.setAudioAttributes(speech);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { releaseFocusIfIdle(); }
+                @Override public void onError(String id) { releaseFocusIfIdle(); }
+            });
             int r = tts.setLanguage(new Locale("vi", "VN"));
             ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
             if (!ttsReady) Log.w(TAG, "Vietnamese TTS voice not available");
@@ -155,15 +179,19 @@ public class DrivingService extends Service implements LocationListener {
         }
         running = true;
         announced.clear();
+        nearAnnounced.clear();
+        nextLimitKmh = 0;
+        nextLimitDistM = 0;
+        lastLookahead = 0;
+        lastAnnouncedNextLimit = 0;
         signLimitKmh = 0;
         residentialLimitKmh = 0;
         drivingMillis = 0;
         lastRestReminderMillis = 0;
         lastLocation = null;
         lastFixElapsed = 0;
-        currentTileX = Integer.MIN_VALUE;
-        currentTileY = Integer.MIN_VALUE;
-        roadLimits = new int[]{0, 0};
+        lastRoadLimit = 0;
+        streetName = null;
         try {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
         } catch (SecurityException | IllegalArgumentException e) {
@@ -191,7 +219,7 @@ public class DrivingService extends Service implements LocationListener {
         public void run() {
             if (!running) return;
             if (lastFixElapsed != 0 && SystemClock.elapsedRealtime() - lastFixElapsed > FIX_TIMEOUT_MS) {
-                publish(false, 0, currentLimit(null), roadLimits[1], false, false, null, 0);
+                publish(false, 0, currentLimit(null), 0, false, false, null, 0);
                 updateNotification(getString(R.string.notif_waiting_gps));
                 lastNotifiedSpeed = -1;
             }
@@ -209,8 +237,9 @@ public class DrivingService extends Service implements LocationListener {
         }
         lastFixElapsed = now;
         lastLocation = location;
-        maybeLoadOsm(location, now);
-        roadLimits = repository.roadLimitsAt(location);
+        WazeSegmentSource.Match road = repository.roadAt(location, lastRoadLimit);
+        lastRoadLimit = road != null ? road.limitKmh : 0;
+        streetName = road != null ? road.street : null;
 
         Hazard next = repository.nearestAhead(location, prefs.warnDistanceM(), distance);
         float nextDist = next != null ? distance[0] : 0;
@@ -222,14 +251,25 @@ public class DrivingService extends Service implements LocationListener {
                 speak(text, next.id);
                 postAlert(HazardText.label(this, next), text,
                         next.type == Hazard.Type.CAMERA ? DrivingAlert.Level.CRITICAL : DrivingAlert.Level.WARNING);
+                if (nextDist <= CAMERA_NEAR_M) nearAnnounced.add(next.id);
+            } else if (next.type == Hazard.Type.CAMERA && nextDist <= CAMERA_NEAR_M
+                    && nextDist > PASSED_SIGN_M && !nearAnnounced.contains(next.id)) {
+                nearAnnounced.add(next.id);
+                int d = Math.round(nextDist / 10f) * 10;
+                String text = next.limitKmh > 0
+                        ? getString(R.string.announce_camera_near, d, next.limitKmh)
+                        : getString(R.string.announce_camera_near_nolimit, d);
+                speak(text, next.id + "#near");
+                postAlert(HazardText.label(this, next), text, DrivingAlert.Level.CRITICAL);
             }
         }
         forgetFarHazards(location);
 
         int limit = currentLimit(next);
+        lookAheadLimit(location, limit, now);
         boolean over = limit > 0 && speedKmh > limit + prefs.toleranceKmh();
         if (over) warnOverspeed(limit, now);
-        int minLimit = roadLimits[1];
+        int minLimit = 0;
         boolean under = !over && minLimit > 0 && speedKmh >= MOVING_KMH && speedKmh < minLimit;
         if (under && now - lastUnderspeedVoice > UNDERSPEED_REPEAT_MS) {
             lastUnderspeedVoice = now;
@@ -249,46 +289,26 @@ public class DrivingService extends Service implements LocationListener {
         }
     }
 
-    /**
-     * Loads OpenStreetMap cameras and road speed limits for the 3x3 tiles around the driver in the
-     * background whenever the driver enters a new tile (cached tiles work offline).
-     */
-    private void maybeLoadOsm(Location here, long now) {
-        if (!prefs.osmDownload()) return;
-        int tx = OsmDataSource.tileX(here.getLongitude());
-        int ty = OsmDataSource.tileY(here.getLatitude());
-        boolean moved = tx != currentTileX || ty != currentTileY;
-        boolean retry = osmLoadFailed && now - lastOsmAttempt > OSM_RETRY_MS;
-        if (!moved && !retry) return;
-        currentTileX = tx;
-        currentTileY = ty;
-        lastOsmAttempt = now;
-        osmLoadFailed = false;
-        executor.execute(() -> {
-            Map<String, Hazard> hazards = new LinkedHashMap<>();
-            List<RoadSegment> roads = new ArrayList<>();
-            boolean failed = false;
-            // Center tile first so nearby data is available as soon as possible.
-            int[][] order = {{0, 0}, {-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
-            for (int i = 0; i < order.length; i++) {
-                if (Thread.currentThread().isInterrupted()) return;
-                OsmDataSource.Result r = osm.loadTile(tx + order[i][0], ty + order[i][1], true);
-                if (r == null) {
-                    failed = true;
-                } else {
-                    for (Hazard h : r.hazards) hazards.put(h.id, h);
-                    roads.addAll(r.segments);
-                }
-                if (i == 0 || i == order.length - 1) {
-                    List<Hazard> hz = new ArrayList<>(hazards.values());
-                    List<RoadSegment> rd = new ArrayList<>(roads);
-                    handler.post(() -> {
-                        if (running && currentTileX == tx && currentTileY == ty) repository.setOsm(hz, rd);
-                    });
-                }
-            }
-            osmLoadFailed = failed;
-        });
+
+    /** Finds the next speed-limit change along the heading and announces it once. */
+    private void lookAheadLimit(Location location, int limit, long now) {
+        if (now - lastLookahead < LOOKAHEAD_MS) return;
+        lastLookahead = now;
+        int nl = repository.nextLimitChange(location, limit, lookaheadDist);
+        if (nl <= 0) {
+            nextLimitKmh = 0;
+            nextLimitDistM = 0;
+            lastAnnouncedNextLimit = 0;
+            return;
+        }
+        nextLimitKmh = nl;
+        nextLimitDistM = Math.round(lookaheadDist[0]);
+        if (nl != lastAnnouncedNextLimit) {
+            lastAnnouncedNextLimit = nl;
+            String text = getString(R.string.announce_next_limit, nl, Math.round(nextLimitDistM / 10f) * 10);
+            speak(text, "nextlimit" + nl);
+            postAlert(getString(R.string.alert_next_limit_title, nl), text, DrivingAlert.Level.WARNING);
+        }
     }
 
     /** Applies a sign once the driver has reached it. */
@@ -316,8 +336,8 @@ public class DrivingService extends Service implements LocationListener {
             limit = limit > 0 ? Math.min(limit, next.limitKmh) : next.limitKmh;
         }
         // A posted sign the driver has passed takes priority; otherwise use the mapped road limit.
-        if (signLimitKmh == 0 && roadLimits[0] > 0) {
-            limit = limit > 0 ? Math.min(limit, roadLimits[0]) : roadLimits[0];
+        if (signLimitKmh == 0 && lastRoadLimit > 0) {
+            limit = limit > 0 ? Math.min(limit, lastRoadLimit) : lastRoadLimit;
         }
         return limit;
     }
@@ -328,13 +348,12 @@ public class DrivingService extends Service implements LocationListener {
         float forgetM = prefs.warnDistanceM() * 2f + 200f;
         float[] r = new float[1];
         announced.removeIf(id -> {
-            for (Hazard h : repository.all()) {
-                if (!h.id.equals(id)) continue;
-                Location.distanceBetween(here.getLatitude(), here.getLongitude(), h.lat, h.lon, r);
-                return r[0] > forgetM;
-            }
-            return true;
+            Hazard h = repository.findById(id);
+            if (h == null) return true;
+            Location.distanceBetween(here.getLatitude(), here.getLongitude(), h.lat, h.lon, r);
+            return r[0] > forgetM;
         });
+        nearAnnounced.retainAll(announced);
     }
 
     private void warnOverspeed(int limit, long now) {
@@ -401,13 +420,22 @@ public class DrivingService extends Service implements LocationListener {
 
     private void speak(String text, String utteranceId) {
         if (!prefs.voice() || tts == null || !ttsReady) return;
+        if (audioManager != null && focusRequest != null) audioManager.requestAudioFocus(focusRequest);
         tts.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId);
+    }
+
+    private void releaseFocusIfIdle() {
+        if (tts != null && !tts.isSpeaking() && audioManager != null && focusRequest != null) {
+            audioManager.abandonAudioFocusRequest(focusRequest);
+        }
     }
 
     private void publish(boolean hasFix, int speed, int limit, int minLimit, boolean over, boolean under,
                          Hazard next, int nextDist) {
+        boolean showNext = hasFix && nextLimitKmh > 0;
         DrivingState.publish(new DrivingState.Snapshot(running, hasFix, speed, limit, over, next, nextDist,
-                drivingMillis, minLimit, under));
+                drivingMillis, minLimit, under, streetName,
+                showNext ? nextLimitKmh : 0, showNext ? nextLimitDistM : 0));
     }
 
     private void createChannel() {
@@ -449,7 +477,7 @@ public class DrivingService extends Service implements LocationListener {
     @Override
     public void onProviderDisabled(@NonNull String provider) {
         if (running) {
-            publish(false, 0, currentLimit(null), roadLimits[1], false, false, null, 0);
+            publish(false, 0, currentLimit(null), 0, false, false, null, 0);
             updateNotification(getString(R.string.notif_gps_off));
         }
     }

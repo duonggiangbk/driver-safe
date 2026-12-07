@@ -16,7 +16,7 @@ public final class Hazard {
     }
 
     /** What a CAMERA hazard enforces. */
-    public enum CameraKind { SPEED, RED_LIGHT, ENFORCEMENT }
+    public enum CameraKind { SPEED, RED_LIGHT, ENFORCEMENT, PHONE, SEATBELT, BUS_LANE, DISTANCE, STOP }
 
     public final String id;
     public final Type type;

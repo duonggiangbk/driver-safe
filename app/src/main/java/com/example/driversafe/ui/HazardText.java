@@ -17,8 +17,18 @@ public final class HazardText {
     public static String label(Context c, Hazard h) {
         switch (h.type) {
             case CAMERA:
-                if (h.cameraKind == Hazard.CameraKind.RED_LIGHT) return c.getString(R.string.hz_camera_redlight);
-                if (h.cameraKind == Hazard.CameraKind.ENFORCEMENT) return c.getString(R.string.hz_camera_enforcement);
+                if (h.cameraKind != null) {
+                    switch (h.cameraKind) {
+                        case RED_LIGHT: return c.getString(R.string.hz_camera_redlight);
+                        case ENFORCEMENT: return c.getString(R.string.hz_camera_enforcement);
+                        case PHONE: return c.getString(R.string.hz_camera_phone);
+                        case SEATBELT: return c.getString(R.string.hz_camera_seatbelt);
+                        case BUS_LANE: return c.getString(R.string.hz_camera_buslane);
+                        case DISTANCE: return c.getString(R.string.hz_camera_distance);
+                        case STOP: return c.getString(R.string.hz_camera_stop);
+                        default: break;
+                    }
+                }
                 return h.limitKmh > 0 ? c.getString(R.string.hz_camera_limit, h.limitKmh) : c.getString(R.string.hz_camera);
             case SPEED_LIMIT: return c.getString(R.string.hz_speed_limit, h.limitKmh);
             case NO_OVERTAKING_START: return c.getString(R.string.hz_no_overtaking_start);

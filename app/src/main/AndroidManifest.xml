@@ -38,6 +38,7 @@
             android:name=".ui.settings.SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title"
+            android:theme="@style/Theme.DriverSafe.Settings"
             android:parentActivityName=".ui.main.MainActivity" />
 
         <service
@@ -50,20 +51,16 @@
             android:exported="false" />
 
         <service
-            android:name=".car.DriverSafeCarAppService"
+            android:name=".car.DriverSafeMediaService"
             android:exported="true">
             <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.WEATHER" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
     </application>
 
 </manifest>

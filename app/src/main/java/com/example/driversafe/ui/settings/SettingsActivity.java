@@ -29,7 +29,6 @@ public class SettingsActivity extends AppCompatActivity {
         bindSwitch(R.id.switch_overlay, Prefs.KEY_OVERLAY, vm.overlay());
         bindSwitch(R.id.switch_alert_popup, Prefs.KEY_ALERT_POPUP, vm.alertPopup());
         bindSwitch(R.id.switch_keep_screen, Prefs.KEY_KEEP_SCREEN, vm.keepScreen());
-        bindSwitch(R.id.switch_osm, Prefs.KEY_OSM_DOWNLOAD, vm.osmDownload());
         bindSeek(R.id.seek_tolerance, R.id.label_tolerance, R.string.setting_tolerance,
                 Prefs.KEY_TOLERANCE, vm.toleranceKmh(), 0, 20, 1);
         bindSeek(R.id.seek_warn_distance, R.id.label_warn_distance, R.string.setting_warn_distance,

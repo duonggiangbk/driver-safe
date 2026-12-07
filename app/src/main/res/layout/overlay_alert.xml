@@ -1,27 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_alert_red"
-    android:elevation="8dp"
-    android:minWidth="320dp"
-    android:orientation="vertical"
-    android:padding="16dp">
-
-    <TextView
-        android:id="@+id/alert_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/white"
-        android:textSize="22sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/alert_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxWidth="560dp"
-        android:textColor="@color/white"
-        android:textSize="17sp" />
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:background="@drawable/bg_alert_red" android:elevation="8dp"
+    android:gravity="center_vertical" android:minWidth="320dp"
+    android:orientation="horizontal" android:padding="14dp">
+    <TextView android:id="@+id/alert_icon" android:layout_width="44dp" android:layout_height="44dp"
+        android:background="@drawable/bg_alert_icon" android:gravity="center" android:text="⚠"
+        android:textColor="#FFFF3B30" android:textSize="22sp"/>
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="12dp" android:orientation="vertical">
+        <TextView android:id="@+id/alert_title" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textColor="@color/white"
+            android:textSize="19sp" android:textStyle="bold"/>
+        <TextView android:id="@+id/alert_text" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:maxWidth="520dp" android:textColor="@color/soft_white" android:textSize="15sp"/>
+    </LinearLayout>
 </LinearLayout>

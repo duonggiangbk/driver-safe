@@ -1,135 +1,93 @@
 package com.example.driversafe.data;
 
-import com.example.driversafe.R;
-import com.example.driversafe.data.*;
-import com.example.driversafe.domain.*;
-import com.example.driversafe.service.*;
-import com.example.driversafe.ui.*;
-import com.example.driversafe.ui.main.*;
-import com.example.driversafe.ui.settings.*;
-
-
 import android.content.Context;
 import android.location.Location;
-import android.util.Log;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
+/**
+ * All map data comes from navbridge: traffic cameras ({@code vietnam_cameras.json}) and road
+ * speed limits / street names ({@code waze_segments.bin}).
+ */
 public final class HazardRepository {
-    private static final String TAG = "HazardRepository";
-    private static final float SEGMENT_MATCH_M = 25f;
-    private final List<Hazard> hazards;
-    private volatile List<Hazard> osmHazards = Collections.emptyList();
-    private volatile List<RoadSegment> segments = Collections.emptyList();
-    private volatile List<Hazard> merged;
+    private final NavbridgeCameraSource navbridge;
+    private final WazeSegmentSource roads;
 
     public HazardRepository(Context context) {
-        hazards = Collections.unmodifiableList(load(context));
-        merged = hazards;
+        navbridge = new NavbridgeCameraSource(context);
+        roads = WazeSegmentSource.get(context);
     }
 
-    public List<Hazard> all() { return merged; }
-
-    public int osmHazardCount() { return osmHazards.size(); }
-
-    public int segmentCount() { return segments.size(); }
-
-    /** Replaces the downloaded OpenStreetMap data around the driver. */
-    public void setOsm(List<Hazard> osm, List<RoadSegment> roads) {
-        List<Hazard> o = osm == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(osm));
-        List<RoadSegment> r = roads == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(roads));
-        List<Hazard> all = new ArrayList<>(hazards.size() + o.size());
-        all.addAll(hazards);
-        all.addAll(o);
-        osmHazards = o;
-        segments = r;
-        merged = Collections.unmodifiableList(all);
+    /** Road under the driver, or null; {@code keepKmh} is the previous limit to stay stable. */
+    public WazeSegmentSource.Match roadAt(Location here, int keepKmh) {
+        float heading = here.hasBearing() && here.getSpeed() > 1f ? here.getBearing() : -1f;
+        return roads.query(here.getLatitude(), here.getLongitude(), heading, keepKmh);
     }
+
+    public int roadSegmentCount() { return roads.segmentCount(); }
 
     /**
-     * Returns {maxKmh, minKmh} of the nearest mapped road segment within 25 m that matches the
-     * travel direction (when known); zeros when unknown.
+     * Looks ahead along the travel direction for the point where the posted limit changes.
+     *
+     * @return the next limit in km/h with its distance in {@code outDist[0]}, or 0 if none within 600 m
      */
-    public int[] roadLimitsAt(Location here) {
-        int[] out = new int[2];
-        boolean useBearing = here.hasBearing() && here.getSpeed() > 2f;
-        float best = SEGMENT_MATCH_M;
-        for (RoadSegment s : segments) {
-            float d = s.distanceTo(here.getLatitude(), here.getLongitude());
-            if (d > best) continue;
-            if (useBearing && !s.matchesDirection(here.getBearing())) continue;
-            best = d;
-            out[0] = s.maxKmh;
-            out[1] = s.minKmh;
+    public int nextLimitChange(Location here, int currentLimit, float[] outDist) {
+        if (!here.hasBearing() || here.getSpeed() <= 1f || currentLimit <= 0) return 0;
+        float bearing = here.getBearing();
+        double b = Math.toRadians(bearing);
+        double lat = here.getLatitude(), lng = here.getLongitude();
+        double cosLat = Math.cos(Math.toRadians(lat));
+        for (int d = 50; d <= 600; d += 50) {
+            double pLat = lat + d * Math.cos(b) / 111320d;
+            double pLng = lng + d * Math.sin(b) / (111320d * cosLat);
+            WazeSegmentSource.Match m = roads.query(pLat, pLng, bearing, 0);
+            if (m == null || m.limitKmh <= 0) continue;
+            if (m.limitKmh != currentLimit) {
+                outDist[0] = d;
+                return m.limitKmh;
+            }
         }
-        return out;
+        return 0;
     }
 
     /**
-     * Returns the nearest hazard ahead of the driver within {@code maxDistanceM}, or null.
-     * When a bearing is known, hazards behind the driver or for the opposite direction are skipped.
+     * Returns the nearest camera ahead of the driver within {@code maxDistanceM}, or null.
+     * When a bearing is known, cameras behind the driver or for the opposite direction are skipped.
      */
     public Hazard nearestAhead(Location here, float maxDistanceM, float[] outDistance) {
         Hazard best = null;
-        float bestDist = Float.MAX_VALUE;
+        float bestScore = Float.MAX_VALUE;
+        float bestDist = 0f;
         float[] result = new float[2];
-        for (Hazard h : merged) {
+        boolean useBearing = here.hasBearing() && here.getSpeed() > 2f;
+        List<Hazard> cameras = navbridge.candidates(here.getLatitude(), here.getLongitude());
+        for (Hazard h : cameras) {
             Location.distanceBetween(here.getLatitude(), here.getLongitude(), h.lat, h.lon, result);
             float dist = result[0];
-            if (dist > maxDistanceM || dist >= bestDist) continue;
-            if (here.hasBearing() && here.getSpeed() > 2f) {
+            if (dist > maxDistanceM) continue;
+            float score = dist + navbridge.bonus(h.id);
+            if (score >= bestScore) continue;
+            if (useBearing) {
                 if (angleDiff(here.getBearing(), result[1]) > 60f) continue;
                 if (h.bearing >= 0 && angleDiff(here.getBearing(), h.bearing) > 45f) continue;
             }
             best = h;
+            bestScore = score;
             bestDist = dist;
         }
         if (best != null && outDistance != null && outDistance.length > 0) outDistance[0] = bestDist;
         return best;
     }
 
+    /** Looks up a navbridge camera by id; null when unknown. */
+    public Hazard findById(String id) {
+        return id == null ? null : navbridge.byId(id);
+    }
+
+    public int navbridgeCameraCount() { return navbridge.count(); }
+
     static float angleDiff(float a, float b) {
         float d = Math.abs(((a - b) % 360f + 360f) % 360f);
         return d > 180f ? 360f - d : d;
-    }
-
-    private static List<Hazard> load(Context context) {
-        List<Hazard> list = new ArrayList<>();
-        try (InputStream in = context.getAssets().open("hazards.json")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            JSONArray arr = new JSONArray(new String(out.toByteArray(), StandardCharsets.UTF_8));
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                try {
-                    Hazard.Type type = Hazard.Type.valueOf(o.getString("type"));
-                    Hazard.CameraKind kind = type == Hazard.Type.CAMERA
-                            ? Hazard.CameraKind.valueOf(o.optString("camera", "SPEED")) : null;
-                    list.add(new Hazard(
-                            o.optString("id", String.valueOf(i)),
-                            type,
-                            o.getDouble("lat"),
-                            o.getDouble("lon"),
-                            o.optInt("limit", 0),
-                            (float) o.optDouble("bearing", -1),
-                            kind));
-                } catch (IllegalArgumentException e) {
-                    Log.w(TAG, "Skipping hazard with unknown type at index " + i);
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to load hazards", e);
-        }
-        return list;
     }
 }

@@ -19,10 +19,16 @@ public final class DrivingState {
         /** Minimum speed of the current road in km/h, 0 when none. */
         public final int minLimitKmh;
         public final boolean underSpeed;
+        /** Current street name from navbridge segments, null when unknown. */
+        public final String streetName;
+        /** Upcoming speed limit ahead on the route in km/h, 0 when unknown. */
+        public final int nextLimitKmh;
+        public final int nextLimitDistanceM;
 
         public Snapshot(boolean running, boolean hasFix, int speedKmh, int limitKmh, boolean overSpeed,
                         Hazard nextHazard, int nextHazardDistanceM, long drivingMillis,
-                        int minLimitKmh, boolean underSpeed) {
+                        int minLimitKmh, boolean underSpeed, String streetName,
+                        int nextLimitKmh, int nextLimitDistanceM) {
             this.running = running;
             this.hasFix = hasFix;
             this.speedKmh = speedKmh;
@@ -33,10 +39,13 @@ public final class DrivingState {
             this.drivingMillis = drivingMillis;
             this.minLimitKmh = minLimitKmh;
             this.underSpeed = underSpeed;
+            this.streetName = streetName;
+            this.nextLimitKmh = nextLimitKmh;
+            this.nextLimitDistanceM = nextLimitDistanceM;
         }
     }
 
-    private static final Snapshot IDLE = new Snapshot(false, false, 0, 0, false, null, 0, 0, 0, false);
+    private static final Snapshot IDLE = new Snapshot(false, false, 0, 0, false, null, 0, 0, 0, false, null, 0, 0);
     private static final MutableLiveData<Snapshot> LIVE = new MutableLiveData<>(IDLE);
     private static volatile Snapshot current = IDLE;
 
