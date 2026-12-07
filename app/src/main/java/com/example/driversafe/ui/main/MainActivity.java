@@ -3,6 +3,7 @@ package com.example.driversafe.ui.main;
 import com.example.driversafe.R;
 import com.example.driversafe.data.Prefs;
 import com.example.driversafe.domain.DrivingState;
+import com.example.driversafe.service.OverlayService;
 import com.example.driversafe.ui.HazardText;
 import com.example.driversafe.ui.settings.SettingsActivity;
 
@@ -123,6 +124,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onResume() {
         super.onResume();
+        OverlayService.setAppVisible(true);
         WindowInsetsControllerCompat bars = insetsController();
         bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         bars.hide(WindowInsetsCompat.Type.statusBars());
@@ -140,6 +142,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onPause() {
         super.onPause();
+        OverlayService.setAppVisible(false);
         insetsController().show(WindowInsetsCompat.Type.statusBars());
         sensorManager.unregisterListener(this);
         unregisterReceiver(batteryReceiver);

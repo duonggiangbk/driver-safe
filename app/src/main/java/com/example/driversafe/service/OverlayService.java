@@ -24,12 +24,20 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
 /** Small draggable bubble showing the current speed on top of other apps (e.g. a map app). */
 public class OverlayService extends Service {
     private static final long POPUP_SHOW_MS = 6000;
+    private static final MutableLiveData<Boolean> APP_VISIBLE = new MutableLiveData<>(false);
 
+    /** The app already shows speed and alerts itself, so overlay windows hide while it is in front. */
+    public static void setAppVisible(boolean visible) {
+        APP_VISIBLE.setValue(visible);
+    }
+
+    private final Observer<Boolean> visibleObserver = this::onAppVisibleChanged;
     private final Observer<DrivingState.Snapshot> observer = this::render;
     private final Observer<DrivingAlert> alertObserver = this::showAlert;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -62,13 +70,25 @@ public class OverlayService extends Service {
             observing = true;
             DrivingState.live().observeForever(observer);
             DrivingAlert.live().observeForever(alertObserver);
+            APP_VISIBLE.observeForever(visibleObserver);
         }
         return START_NOT_STICKY;
     }
 
+    public static boolean appVisible() {
+        return Boolean.TRUE.equals(APP_VISIBLE.getValue());
+    }
+
+    private void onAppVisibleChanged(Boolean visible) {
+        boolean v = Boolean.TRUE.equals(visible);
+        if (v) removePopup();
+        if (bubble != null) bubble.setVisibility(v ? View.GONE : View.VISIBLE);
+    }
+
     @SuppressLint("InflateParams")
     private void showAlert(DrivingAlert alert) {
-        if (alert == null || !alert.isFresh(5000) || prefs == null || !prefs.alertPopup()) return;
+        if (alert == null || !alert.isFresh(5000) || prefs == null || !prefs.alertPopup()
+                || appVisible()) return;
         removePopup();
         View v = LayoutInflater.from(this).inflate(R.layout.overlay_alert, null);
         ((TextView) v.findViewById(R.id.alert_title)).setText(alert.title);
@@ -85,13 +105,26 @@ public class OverlayService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        int popupY = Math.round(SpeedometerView.dp(this, 24));
-        if (bubble != null && params != null && bubble.getHeight() > 0) {
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int maxW = screenW - Math.round(SpeedometerView.dp(this, 24));
+        v.measure(View.MeasureSpec.makeMeasureSpec(maxW, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int popupH = v.getMeasuredHeight();
+        int popupW = v.getMeasuredWidth();
+        int gap = Math.round(SpeedometerView.dp(this, 12));
+        int popupY = Math.round(SpeedometerView.dp(this, 32));
+        if (bubble != null && params != null && bubble.getVisibility() == View.VISIBLE
+                && bubble.getHeight() > 0) {
             int bubbleTop = params.y;
             int bubbleBottom = bubbleTop + bubble.getHeight();
-            int estimatedPopupHeight = Math.round(SpeedometerView.dp(this, 96));
-            if (popupY < bubbleBottom && popupY + estimatedPopupHeight > bubbleTop) {
-                popupY = bubbleBottom + Math.round(SpeedometerView.dp(this, 12));
+            int popupLeft = (screenW - popupW) / 2;
+            boolean hOverlap = params.x < popupLeft + popupW && params.x + bubble.getWidth() > popupLeft;
+            if (hOverlap && popupY < bubbleBottom + gap && popupY + popupH + gap > bubbleTop) {
+                popupY = bubbleBottom + gap;
+                if (popupY + popupH > screenH - gap) {
+                    popupY = Math.max(gap, bubbleTop - gap - popupH);
+                }
             }
         }
         lp.y = popupY;
@@ -174,6 +207,7 @@ public class OverlayService extends Service {
                 }
             }
         });
+        if (appVisible()) bubble.setVisibility(View.GONE);
         windowManager.addView(bubble, params);
     }
 
@@ -194,6 +228,7 @@ public class OverlayService extends Service {
     public void onDestroy() {
         DrivingState.live().removeObserver(observer);
         DrivingAlert.live().removeObserver(alertObserver);
+        APP_VISIBLE.removeObserver(visibleObserver);
         observing = false;
         removePopup();
         if (bubble != null && windowManager != null) {

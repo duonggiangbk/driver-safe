@@ -137,9 +137,11 @@ public class DriverSafeMediaService extends MediaBrowserServiceCompat {
                 .build());
         DrivingAlert alert = currentAlert != null && currentAlert.isFresh(ALERT_FRESH_MS)
                 ? currentAlert : null;
-        String title = alert != null ? alert.title : autoTitle(s);
-        String subtitle = alert != null ? alert.text : autoSubtitle(s);
-        Bitmap art = AutoDashboardRenderer.render(this, s, alert);
+        // Text is drawn inside the artwork (beside play/pause); keep host text blank so it
+        // doesn't overlay the dashboard image.
+        Bitmap art = AutoDashboardRenderer.render(this, s, alert, autoTitle(s), autoSubtitle(s));
+        String title = " ";
+        String subtitle = " ";
         session.setMetadata(new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, ITEM_STATUS)
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)

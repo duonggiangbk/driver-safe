@@ -492,6 +492,7 @@ public class DrivingService extends Service implements LocationListener {
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(false)
+                    .setSilent(popupShown || OverlayService.appVisible())
                     .setTimeoutAfter(ALERT_TIMEOUT_MS)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
