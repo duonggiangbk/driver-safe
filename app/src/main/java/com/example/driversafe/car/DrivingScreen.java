@@ -2,6 +2,8 @@ package com.example.driversafe.car;
 
 import android.graphics.Bitmap;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -11,8 +13,10 @@ import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.Alert;
+import androidx.car.app.model.CarColor;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.CarText;
+import androidx.car.app.model.ForegroundCarColorSpan;
 import androidx.car.app.model.Pane;
 import androidx.car.app.model.PaneTemplate;
 import androidx.car.app.model.Row;
@@ -109,57 +113,102 @@ public class DrivingScreen extends Screen implements DefaultLifecycleObserver {
 
         // Hosts without AppManager alerts (API < 5) show the alert inline as the first row.
         if (alert != null && ctx.getCarAppApiLevel() < 5) {
-            pane.addRow(new Row.Builder()
-                    .setTitle(alert.title)
-                    .addText(alert.text)
-                    .build());
+            CarColor c = alert.level == DrivingAlert.Level.CRITICAL ? CarColor.RED : CarColor.YELLOW;
+            pane.addRow(withIcon(new Row.Builder()
+                    .setTitle(colored(alert.title, c))
+                    .addText(alert.text), R.drawable.ic_stat_driving, c).build());
         }
 
         if (!s.running) {
-            pane.addRow(new Row.Builder()
+            pane.addRow(withIcon(new Row.Builder()
                     .setTitle(ctx.getString(R.string.status_idle))
-                    .addText(ctx.getString(R.string.auto_idle))
-                    .build());
+                    .addText(ctx.getString(R.string.auto_idle)),
+                    R.drawable.ic_stat_driving, CarColor.DEFAULT).build());
         } else if (!s.hasFix) {
-            pane.addRow(new Row.Builder().setTitle(ctx.getString(R.string.auto_waiting_gps)).build());
+            pane.addRow(withIcon(new Row.Builder()
+                    .setTitle(ctx.getString(R.string.auto_waiting_gps)),
+                    R.drawable.ic_stat_driving, CarColor.YELLOW).build());
         } else {
-            Row.Builder main = new Row.Builder().setTitle(autoTitle(s));
-            main.addText(s.limitKmh > 0
+            CarColor speedColor = s.overSpeed ? CarColor.RED
+                    : s.underSpeed ? CarColor.YELLOW : CarColor.GREEN;
+            Row.Builder main = new Row.Builder()
+                    .setTitle(s.overSpeed || s.underSpeed ? colored(autoTitle(s), speedColor)
+                            : CarText.create(autoTitle(s)));
+            String limits = s.limitKmh > 0
                     ? ctx.getString(R.string.limit_value, s.limitKmh)
-                    : ctx.getString(R.string.limit_unknown));
-            if (s.minLimitKmh > 0) main.addText(ctx.getString(R.string.min_limit_value, s.minLimitKmh));
-            pane.addRow(main.build());
+                    : ctx.getString(R.string.limit_unknown);
+            if (s.minLimitKmh > 0) {
+                limits += " · " + ctx.getString(R.string.min_limit_value, s.minLimitKmh);
+            }
+            main.addText(limits);
+            pane.addRow(withIcon(main, R.drawable.ic_stat_driving, speedColor).build());
 
-            pane.addRow(new Row.Builder().setTitle(s.nextHazard != null
+            boolean near = s.nextHazard != null && s.nextHazardDistanceM <= 300;
+            pane.addRow(withIcon(new Row.Builder().setTitle(s.nextHazard != null
                     ? ctx.getString(R.string.next_hazard, HazardText.label(ctx, s.nextHazard),
                             s.nextHazardDistanceM)
-                    : ctx.getString(R.string.no_hazard)).build());
+                    : ctx.getString(R.string.no_hazard)),
+                    R.drawable.ic_camera,
+                    s.nextHazard == null ? CarColor.DEFAULT
+                            : near ? CarColor.RED : CarColor.YELLOW).build());
 
             if (s.nextLimitKmh > 0) {
-                pane.addRow(new Row.Builder()
+                pane.addRow(withIcon(new Row.Builder()
                         .setTitle(ctx.getString(R.string.auto_sign_dist, s.nextLimitKmh,
-                                s.nextLimitDistanceM))
-                        .build());
+                                s.nextLimitDistanceM)),
+                        R.drawable.ic_sign, CarColor.BLUE).build());
             }
         }
 
         CarIcon dashboard = renderDashboard(s, alert);
         if (dashboard != null) pane.setImage(dashboard);
 
-        Action toggle = new Action.Builder()
-                .setTitle(ctx.getString(s.running ? R.string.action_stop : R.string.action_start))
-                .setOnClickListener(() -> {
-                    if (DrivingState.get().running) DrivingService.stop(ctx);
-                    else DrivingService.start(ctx);
-                    invalidate();
-                })
-                .build();
-        pane.addAction(toggle);
+        pane.addAction(buildToggle(s.running));
 
         return new PaneTemplate.Builder(pane.build())
                 .setTitle(ctx.getString(R.string.app_name))
                 .setHeaderAction(Action.APP_ICON)
                 .build();
+    }
+
+    private Action buildToggle(boolean running) {
+        CarContext ctx = getCarContext();
+        Action.Builder b = new Action.Builder()
+                .setTitle(ctx.getString(running ? R.string.action_stop : R.string.action_start))
+                .setIcon(new CarIcon.Builder(IconCompat.createWithResource(ctx,
+                        running ? R.drawable.ic_stop : R.drawable.ic_play)).build())
+                .setOnClickListener(() -> {
+                    if (DrivingState.get().running) DrivingService.stop(ctx);
+                    else DrivingService.start(ctx);
+                    invalidate();
+                });
+        try {
+            b.setBackgroundColor(running ? CarColor.RED : CarColor.GREEN);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Action color unsupported", e);
+        }
+        if (ctx.getCarAppApiLevel() >= 4) {
+            try {
+                b.setFlags(Action.FLAG_PRIMARY);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Primary flag unsupported", e);
+            }
+        }
+        return b.build();
+    }
+
+    private Row.Builder withIcon(Row.Builder row, int iconRes, CarColor tint) {
+        CarIcon.Builder icon = new CarIcon.Builder(
+                IconCompat.createWithResource(getCarContext(), iconRes));
+        if (!CarColor.DEFAULT.equals(tint)) icon.setTint(tint);
+        return row.setImage(icon.build(), Row.IMAGE_TYPE_ICON);
+    }
+
+    private static CarText colored(String text, CarColor color) {
+        SpannableString span = new SpannableString(text);
+        span.setSpan(ForegroundCarColorSpan.create(color), 0, text.length(),
+                Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
+        return CarText.create(span);
     }
 
     /** Pane images are supported from Car API level 4; older hosts get rows only. */
