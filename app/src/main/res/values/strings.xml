@@ -36,7 +36,7 @@
     <string name="auto_sign_dist">Biển %1$d sau %2$d m</string>
     <string name="auto_speed_title">%1$d km/h · Giới hạn %2$s</string>
     <string name="auto_waiting_gps">Đang chờ GPS…</string>
-    <string name="auto_idle">Nhấn Play để bắt đầu</string>
+    <string name="auto_idle">Nhấn Bắt đầu để giám sát</string>
 
     <string name="notif_waiting_gps">Đang chờ tín hiệu GPS…</string>
     <string name="notif_gps_off">GPS đang tắt</string>

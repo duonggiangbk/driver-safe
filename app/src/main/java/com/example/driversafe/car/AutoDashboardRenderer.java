@@ -17,15 +17,15 @@ import com.example.driversafe.domain.DrivingAlert;
 import com.example.driversafe.domain.DrivingState;
 import com.example.driversafe.ui.HazardText;
 
-/** Draws the Android Auto dashboard shown as album art in the media template. */
+/** Draws the Android Auto dashboard shown as the image of the POI PaneTemplate. */
 final class AutoDashboardRenderer {
     /** Logical drawing size; all coordinates below are in this space. */
     static final int SIZE = 512;
-    /** Real bitmap size (MediaSession caps metadata art at ~320dp, i.e. ~900px on phones). */
-    private static final int OUT_SIZE = 900;
+    /** Real bitmap size; the host scales the Pane image down to fit its image slot. */
+    private static final int OUT_SIZE = 512;
 
-    // The car host always draws a dark scrim over media art, so use a light theme with dark
-    // ink: after ~60% darkening light fills stay mid-grey and dark glyphs keep full contrast.
+    // Light theme with dark ink keeps good contrast whether the host shows the Pane image
+    // on a dark or light surface.
     private static final int BG_TOP = 0xFFFFFFFF;
     private static final int BG_BOTTOM = 0xFFEEF3FA;
     private static final int BG = 0xFFFFFFFF;

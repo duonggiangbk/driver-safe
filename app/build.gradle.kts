@@ -63,7 +63,6 @@ dependencies {
     implementation(libs.lifecycle.livedata)
     implementation(libs.car.app)
     implementation(libs.car.app.projected)
-    implementation(libs.media)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

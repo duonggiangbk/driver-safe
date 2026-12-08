@@ -51,12 +51,17 @@
             android:exported="false" />
 
         <service
-            android:name=".car.DriverSafeMediaService"
+            android:name=".car.DriverSafeCarAppService"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.POI" />
             </intent-filter>
         </service>
+
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
 
         <meta-data
             android:name="com.google.android.gms.car.application"
