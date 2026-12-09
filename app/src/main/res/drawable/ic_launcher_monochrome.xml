@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shield outline -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,25L78,33L78,52C78,68 67,79 54,85C41,79 30,68 30,52L30,33Z M54,29.2L74.5,36L74.5,52C74.5,65.5 65.3,75 54,80.6C42.7,75 33.5,65.5 33.5,52L33.5,36Z" />
+    <!-- Road with centre-line cut-outs -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M51.6,50L56.4,50L67.5,71.5C64,75.5 59.5,78.5 54,80.6C48.5,78.5 44,75.5 40.5,71.5Z M53.75,52L54.25,52L54.4,55L53.6,55Z M53.45,58L54.55,58L54.8,63.5L53.2,63.5Z M53,67.5L55,67.5L55.5,76L52.5,76Z" />
+    <!-- Check mark -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M45.5,38.5L49.2,42.2L57.8,33.6L60.2,36L49.2,47L43.1,40.9Z" />
+</vector>

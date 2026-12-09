@@ -22,8 +22,8 @@ android {
         applicationId = "com.duonggiangbk.driversafe"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -46,7 +46,10 @@ android {
             }
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                keepRules {
+                    includeDefault = true
+                    files.add(file("proguard-rules.pro"))
+                }
             }
         }
     }
