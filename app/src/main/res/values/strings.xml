@@ -36,7 +36,10 @@
     <string name="auto_sign_dist">Biển %1$d sau %2$d m</string>
     <string name="auto_speed_title">%1$d km/h · Giới hạn %2$s</string>
     <string name="auto_waiting_gps">Đang chờ GPS…</string>
+    <string name="auto_tile_wait_gps">Chờ GPS</string>
+    <string name="auto_tile_idle">Chưa chạy</string>
     <string name="auto_idle">Nhấn Bắt đầu để giám sát</string>
+    <string name="auto_monitoring">Đang giám sát</string>
 
     <string name="notif_waiting_gps">Đang chờ tín hiệu GPS…</string>
     <string name="notif_gps_off">GPS đang tắt</string>
@@ -70,6 +73,10 @@
     <string name="driving_time">Thời gian lái: %1$s</string>
     <string name="status_idle">Chưa bắt đầu</string>
     <string name="status_running">Đang theo dõi</string>
+    <string name="auto_tile_limit">Giới hạn</string>
+    <string name="auto_tile_speed">km/h</string>
+    <string name="auto_tile_camera">Camera</string>
+    <string name="auto_tile_next_sign">Biển tiếp</string>
 
     <string name="settings_title">Cài đặt</string>
     <string name="setting_voice">Cảnh báo bằng giọng nói</string>

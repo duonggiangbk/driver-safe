@@ -12,11 +12,15 @@ import androidx.car.app.AppManager;
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
+import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.Alert;
 import androidx.car.app.model.CarColor;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.CarText;
 import androidx.car.app.model.ForegroundCarColorSpan;
+import androidx.car.app.model.GridItem;
+import androidx.car.app.model.GridTemplate;
+import androidx.car.app.model.ItemList;
 import androidx.car.app.model.Pane;
 import androidx.car.app.model.PaneTemplate;
 import androidx.car.app.model.Row;
@@ -111,6 +115,15 @@ public class DrivingScreen extends Screen implements DefaultLifecycleObserver {
         DrivingAlert alert = freshAlert();
         Pane.Builder pane = new Pane.Builder();
 
+        // Large graphic tiles carry speed, limits, camera and alerts with one short caption each.
+        if (ctx.getCarAppApiLevel() >= 4) {
+            try {
+                return buildGrid(ctx, s, alert);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "grid build failed", e);
+            }
+        }
+
         // Hosts without AppManager alerts (API < 5) show the alert inline as the first row.
         if (alert != null && ctx.getCarAppApiLevel() < 5) {
             CarColor c = alert.level == DrivingAlert.Level.CRITICAL ? CarColor.RED : CarColor.YELLOW;
@@ -160,9 +173,6 @@ public class DrivingScreen extends Screen implements DefaultLifecycleObserver {
             }
         }
 
-        CarIcon dashboard = renderDashboard(s, alert);
-        if (dashboard != null) pane.setImage(dashboard);
-
         pane.addAction(buildToggle(s.running));
 
         return new PaneTemplate.Builder(pane.build())
@@ -211,18 +221,63 @@ public class DrivingScreen extends Screen implements DefaultLifecycleObserver {
         return CarText.create(span);
     }
 
-    /** Pane images are supported from Car API level 4; older hosts get rows only. */
-    @Nullable
-    private CarIcon renderDashboard(DrivingState.Snapshot s, @Nullable DrivingAlert alert) {
-        CarContext ctx = getCarContext();
-        if (ctx.getCarAppApiLevel() < 4) return null;
-        try {
-            Bitmap bmp = AutoDashboardRenderer.render(ctx, s, alert, autoTitle(s), autoSubtitle(s));
-            return new CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build();
-        } catch (RuntimeException e) {
-            Log.w(TAG, "dashboard render failed", e);
-            return null;
+    private Template buildGrid(CarContext ctx, DrivingState.Snapshot s,
+            @Nullable DrivingAlert alert) {
+        ItemList.Builder items = new ItemList.Builder();
+        if (alert != null) {
+            items.addItem(tile(AutoDashboardRenderer.renderAlertTile(alert), alert.title));
         }
+        if (!s.running || !s.hasFix) {
+            items.addItem(tile(AutoDashboardRenderer.renderStatusTile(s.running),
+                    ctx.getString(s.running ? R.string.auto_tile_wait_gps : R.string.auto_tile_idle)));
+            items.addItem(tile(AutoDashboardRenderer.renderLimitTile(s.limitKmh, s.minLimitKmh),
+                    ctx.getString(R.string.auto_tile_limit)));
+        } else {
+            items.addItem(tile(AutoDashboardRenderer.renderLimitTile(s.limitKmh, s.minLimitKmh),
+                    ctx.getString(R.string.auto_tile_limit)));
+            items.addItem(tile(AutoDashboardRenderer.renderSpeedTile(s),
+                    ctx.getString(R.string.auto_tile_speed)));
+            items.addItem(tile(AutoDashboardRenderer.renderCameraTile(s), s.nextHazard != null
+                    ? AutoDashboardRenderer.formatDist(s.nextHazardDistanceM)
+                    : ctx.getString(R.string.auto_tile_camera)));
+            items.addItem(tile(AutoDashboardRenderer.renderNextSignTile(s), s.nextLimitKmh > 0
+                    ? AutoDashboardRenderer.formatDist(s.nextLimitDistanceM)
+                    : ctx.getString(R.string.auto_tile_next_sign)));
+        }
+
+        boolean running = s.running;
+        Action toggle = new Action.Builder()
+                .setTitle(ctx.getString(running ? R.string.action_stop : R.string.action_start))
+                .setIcon(new CarIcon.Builder(IconCompat.createWithResource(ctx,
+                        running ? R.drawable.ic_stop : R.drawable.ic_play)).build())
+                .setOnClickListener(() -> {
+                    if (DrivingState.get().running) DrivingService.stop(ctx);
+                    else DrivingService.start(ctx);
+                    invalidate();
+                })
+                .build();
+
+        GridTemplate.Builder grid = new GridTemplate.Builder()
+                .setSingleList(items.build())
+                .setTitle(ctx.getString(R.string.app_name))
+                .setHeaderAction(Action.APP_ICON)
+                .setActionStrip(new ActionStrip.Builder().addAction(toggle).build());
+        if (ctx.getCarAppApiLevel() >= 7) {
+            try {
+                grid.setItemSize(GridTemplate.ITEM_SIZE_LARGE);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Grid item size unsupported", e);
+            }
+        }
+        return grid.build();
+    }
+
+    private static GridItem tile(Bitmap bmp, String title) {
+        return new GridItem.Builder()
+                .setImage(new CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build(),
+                        GridItem.IMAGE_TYPE_LARGE)
+                .setTitle(title)
+                .build();
     }
 
     private String autoTitle(DrivingState.Snapshot s) {

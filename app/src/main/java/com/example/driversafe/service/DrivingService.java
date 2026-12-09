@@ -322,7 +322,9 @@ public class DrivingService extends Service implements LocationListener {
     public void onLocationChanged(@NonNull Location location) {
         if (!running) return;
         long now = SystemClock.elapsedRealtime();
-        int speedKmh = location.hasSpeed() ? Math.round(location.getSpeed() * 3.6f) : 0;
+        int speedKmh = location.hasSpeed()
+                ? Math.round(location.getSpeed() * 3.6f)
+                : derivedSpeedKmh(lastLocation, location);
         if (lastFixElapsed != 0 && speedKmh >= MOVING_KMH) {
             drivingMillis += Math.min(now - lastFixElapsed, 5000);
         }
@@ -382,6 +384,15 @@ public class DrivingService extends Service implements LocationListener {
 
 
     /** Finds the next speed-limit change along the heading and announces it once. */
+    /** Speed from distance/time between consecutive fixes, for providers that report no speed. */
+    private static int derivedSpeedKmh(@Nullable Location prev, Location cur) {
+        if (prev == null) return 0;
+        long dtNanos = cur.getElapsedRealtimeNanos() - prev.getElapsedRealtimeNanos();
+        if (dtNanos < 500_000_000L || dtNanos > 10_000_000_000L) return 0;
+        float kmh = prev.distanceTo(cur) / (dtNanos / 1e9f) * 3.6f;
+        return kmh > 300f ? 0 : Math.round(kmh);
+    }
+
     private void lookAheadLimit(Location location, int limit, long now) {
         if (now - lastLookahead < LOOKAHEAD_MS) return;
         lastLookahead = now;

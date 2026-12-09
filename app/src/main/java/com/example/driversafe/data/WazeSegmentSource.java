@@ -1,10 +1,13 @@
 package com.example.driversafe.data;
 
 import android.content.Context;
-import android.content.res.AssetFileDescriptor;
 import android.util.Log;
 
+import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.MappedByteBuffer;
@@ -14,8 +17,8 @@ import java.util.Arrays;
 
 /**
  * Road speed limits and street names from navbridge's {@code waze_segments.bin} (WZSG v3):
- * every road segment's polyline, per-direction limit, street and road class. The file is memory
- * mapped from the (uncompressed) asset and a cell index is built once in the background.
+ *  every road segment's polyline, per-direction limit, street and road class. The compressed asset
+  * is extracted once to app storage, memory mapped, and a cell index is built in the background.
  */
 public final class WazeSegmentSource {
     private static final String TAG = "WazeSegmentSource";
@@ -73,10 +76,13 @@ public final class WazeSegmentSource {
 
     private void load(Context context) {
         long t0 = System.currentTimeMillis();
-        try (AssetFileDescriptor afd = context.getAssets().openFd(ASSET);
-             FileInputStream in = afd.createInputStream();
-             FileChannel ch = in.getChannel()) {
-            MappedByteBuffer m = ch.map(FileChannel.MapMode.READ_ONLY, afd.getStartOffset(), afd.getLength());
+        try {
+            File file = extract(context);
+            MappedByteBuffer m;
+            try (RandomAccessFile raf = new RandomAccessFile(file, "r");
+                 FileChannel ch = raf.getChannel()) {
+                m = ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size());
+            }
             m.order(ByteOrder.LITTLE_ENDIAN);
             if (m.get(0) != 'W' || m.get(1) != 'Z' || m.get(2) != 'S' || m.get(3) != 'G' || m.getInt(4) != 3) {
                 Log.e(TAG, "Unsupported segment file");
@@ -101,6 +107,37 @@ public final class WazeSegmentSource {
         } catch (Exception | OutOfMemoryError e) {
             Log.e(TAG, "Cannot load " + ASSET, e);
         }
+    }
+
+    /** The asset ships deflated in the APK; it is copied out once per install so it can be mapped. */
+    private static File extract(Context context) throws Exception {
+        File dir = context.getNoBackupFilesDir();
+        File out = new File(dir, ASSET);
+        File marker = new File(dir, ASSET + ".ver");
+        String stamp = String.valueOf(context.getPackageManager()
+                .getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
+        if (out.isFile() && marker.isFile()) {
+            try (FileInputStream in = new FileInputStream(marker)) {
+                byte[] b = new byte[64];
+                int n = in.read(b);
+                if (n > 0 && stamp.equals(new String(b, 0, n, StandardCharsets.US_ASCII))) return out;
+            }
+        }
+        File tmp = new File(dir, ASSET + ".tmp");
+        try (InputStream in = context.getAssets().open(ASSET);
+             FileOutputStream os = new FileOutputStream(tmp)) {
+            byte[] b = new byte[1 << 16];
+            int n;
+            while ((n = in.read(b)) > 0) os.write(b, 0, n);
+            os.getFD().sync();
+        }
+        marker.delete();
+        if (!tmp.renameTo(out)) throw new java.io.IOException("rename failed");
+        try (FileOutputStream os = new FileOutputStream(marker)) {
+            os.write(stamp.getBytes(StandardCharsets.US_ASCII));
+        }
+        Log.i(TAG, "Extracted " + ASSET + " (" + out.length() + " B)");
+        return out;
     }
 
     private void buildIndex() {

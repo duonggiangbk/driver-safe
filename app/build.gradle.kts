@@ -12,7 +12,7 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.example.driversafe"
     androidResources {
-        noCompress += "bin"
+        localeFilters += listOf("en", "vi")
     }
     compileSdk {
         version = release(37)
@@ -22,8 +22,8 @@ android {
         applicationId = "com.duonggiangbk.driversafe"
         minSdk = 28
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 5
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
