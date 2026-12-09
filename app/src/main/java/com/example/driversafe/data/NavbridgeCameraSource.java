@@ -5,6 +5,8 @@ import android.util.JsonReader;
 import android.util.JsonToken;
 import android.util.Log;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +15,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Vietnamese enforcement cameras from the navbridge project (MIT licence,
@@ -36,11 +40,33 @@ public final class NavbridgeCameraSource {
         }
     }
 
+    private static final Set<NavbridgeCameraSource> INSTANCES =
+            Collections.newSetFromMap(new WeakHashMap<>());
+
+    private final Context app;
     private volatile Index index = new Index(Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap());
 
     public NavbridgeCameraSource(Context context) {
-        Context app = context.getApplicationContext();
-        Thread t = new Thread(() -> load(app != null ? app : context), "navbridge-load");
+        Context a = context.getApplicationContext();
+        app = a != null ? a : context;
+        synchronized (INSTANCES) { INSTANCES.add(this); }
+        startLoad();
+    }
+
+    /** Downloaded (newer) copy of the camera pack; preferred over the bundled asset. */
+    public static File dataFile(Context context) {
+        return new File(new File(context.getFilesDir(), DataUpdater.DIR), ASSET);
+    }
+
+    /** Re-reads the camera data in every live instance (after an update). */
+    public static void reloadAll() {
+        List<NavbridgeCameraSource> list;
+        synchronized (INSTANCES) { list = new ArrayList<>(INSTANCES); }
+        for (NavbridgeCameraSource s : list) s.startLoad();
+    }
+
+    private void startLoad() {
+        Thread t = new Thread(() -> load(app), "navbridge-load");
         t.setDaemon(true);
         t.start();
     }
@@ -76,12 +102,39 @@ public final class NavbridgeCameraSource {
     }
 
     private void load(Context context) {
+        Index idx = null;
+        String from = "asset";
+        File f = dataFile(context);
+        if (f.isFile()) {
+            try (InputStream in = new FileInputStream(f)) {
+                Index d = parse(in);
+                if (!d.byId.isEmpty()) { idx = d; from = "update"; }
+            } catch (Exception e) {
+                Log.w(TAG, "Downloaded camera data unreadable, using asset", e);
+            }
+        }
+        if (idx == null) {
+            try (InputStream in = context.getAssets().open(ASSET)) {
+                idx = parse(in);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to load " + ASSET, e);
+                return;
+            }
+        }
+        index = idx;
+        Log.i(TAG, "Loaded " + idx.byId.size() + " cameras from " + from);
+    }
+
+    /** Number of usable cameras in the stream; throws if it is not valid camera JSON. */
+    static int countCameras(InputStream in) throws Exception {
+        return parse(in).byId.size();
+    }
+
+    private static Index parse(InputStream in) throws Exception {
         Map<Long, List<Hazard>> grid = new HashMap<>();
         Map<String, Hazard> byId = new HashMap<>();
         Map<String, Float> bonus = new HashMap<>();
-        int skipped = 0;
-        try (InputStream in = context.getAssets().open(ASSET);
-             JsonReader r = new JsonReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+        try (JsonReader r = new JsonReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             r.beginObject();
             while (r.hasNext()) {
                 if (!"cameras".equals(r.nextName())) { r.skipValue(); continue; }
@@ -90,7 +143,7 @@ public final class NavbridgeCameraSource {
                 while (r.hasNext()) {
                     Hazard h = readCamera(r, "nb-" + i, bonus);
                     i++;
-                    if (h == null) { skipped++; continue; }
+                    if (h == null) continue;
                     byId.put(h.id, h);
                     long k = key((long) Math.floor(h.lat / CELL_DEG), (long) Math.floor(h.lon / CELL_DEG));
                     List<Hazard> cell = grid.get(k);
@@ -100,11 +153,8 @@ public final class NavbridgeCameraSource {
                 r.endArray();
             }
             r.endObject();
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to load " + ASSET, e);
         }
-        index = new Index(grid, byId, bonus);
-        Log.i(TAG, "Loaded " + byId.size() + " cameras (skipped " + skipped + ")");
+        return new Index(grid, byId, bonus);
     }
 
     private static Hazard readCamera(JsonReader r, String id, Map<String, Float> bonus) throws Exception {

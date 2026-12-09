@@ -86,4 +86,16 @@
     <string name="setting_tolerance">Dung sai vượt tốc: %1$d km/h</string>
     <string name="setting_warn_distance">Khoảng cách cảnh báo: %1$d m</string>
     <string name="setting_rest">Nhắc nghỉ sau: %1$d phút (0 = tắt)</string>
+    <string name="setting_auto_update">Tự động cập nhật dữ liệu camera/biển báo</string>
+    <string name="data_check_now">Kiểm tra ngay</string>
+    <string name="data_checking">Đang kiểm tra…</string>
+    <string name="data_status_updated">Đã cập nhật: %1$s</string>
+    <string name="data_status_current">Đã kiểm tra %1$d gói — tất cả đều mới nhất.</string>
+    <string name="data_status_offline">Không kết nối được máy chủ dữ liệu.</string>
+    <string name="data_status_failed">Cập nhật thất bại, sẽ thử lại sau.</string>
+    <string name="data_status_deferred">Dữ liệu đường lớn sẽ tải khi có Wi-Fi.</string>
+    <string name="data_pack_cameras">camera phạt nguội</string>
+    <string name="data_pack_segments">biển báo/tốc độ</string>
+    <string name="data_never_checked">Chưa kiểm tra dữ liệu</string>
+    <string name="data_last_check">%1$s (lúc %2$s)</string>
 </resources>

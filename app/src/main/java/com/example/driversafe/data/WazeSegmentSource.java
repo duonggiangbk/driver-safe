@@ -70,6 +70,33 @@ public final class WazeSegmentSource {
         return s;
     }
 
+    /** Location of a downloaded update; preferred over the bundled asset when it is valid. */
+    public static File dataFile(Context context) {
+        return new File(new File(context.getNoBackupFilesDir(), DataUpdater.DIR), ASSET);
+    }
+
+    /** Loads the current data file into a new instance and swaps it in only if it loads. */
+    static boolean reload(Context context) {
+        Context app = context.getApplicationContext();
+        WazeSegmentSource fresh = new WazeSegmentSource();
+        fresh.load(app);
+        if (!fresh.ready) return false;
+        instance = fresh;
+        return true;
+    }
+
+    static boolean hasValidHeader(File f) {
+        if (!f.isFile() || f.length() < 40) return false;
+        try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+            byte[] h = new byte[8];
+            raf.readFully(h);
+            ByteBuffer b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN);
+            return h[0] == 'W' && h[1] == 'Z' && h[2] == 'S' && h[3] == 'G' && b.getInt(4) == 3;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public boolean isReady() { return ready; }
 
     public int segmentCount() { return ready ? nSegs : 0; }
@@ -77,7 +104,9 @@ public final class WazeSegmentSource {
     private void load(Context context) {
         long t0 = System.currentTimeMillis();
         try {
-            File file = extract(context);
+            File downloaded = dataFile(context);
+            boolean fromUpdate = hasValidHeader(downloaded);
+            File file = fromUpdate ? downloaded : extract(context);
             MappedByteBuffer m;
             try (RandomAccessFile raf = new RandomAccessFile(file, "r");
                  FileChannel ch = raf.getChannel()) {
@@ -102,7 +131,8 @@ public final class WazeSegmentSource {
             buf = m;
             buildIndex();
             ready = true;
-            Log.i(TAG, "Loaded " + nSegs + " segments, " + cellKeys.length + " cells in "
+            Log.i(TAG, "Loaded " + nSegs + " segments from " + (fromUpdate ? "update" : "asset")
+                    + ", " + cellKeys.length + " cells in "
                     + (System.currentTimeMillis() - t0) + " ms");
         } catch (Exception | OutOfMemoryError e) {
             Log.e(TAG, "Cannot load " + ASSET, e);

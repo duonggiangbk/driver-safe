@@ -11,20 +11,20 @@ import java.util.List;
  */
 public final class HazardRepository {
     private final NavbridgeCameraSource navbridge;
-    private final WazeSegmentSource roads;
+    private final Context app;
 
     public HazardRepository(Context context) {
         navbridge = new NavbridgeCameraSource(context);
-        roads = WazeSegmentSource.get(context);
+        app = context.getApplicationContext();
     }
 
     /** Road under the driver, or null; {@code keepKmh} is the previous limit to stay stable. */
     public WazeSegmentSource.Match roadAt(Location here, int keepKmh) {
         float heading = here.hasBearing() && here.getSpeed() > 1f ? here.getBearing() : -1f;
-        return roads.query(here.getLatitude(), here.getLongitude(), heading, keepKmh);
+        return WazeSegmentSource.get(app).query(here.getLatitude(), here.getLongitude(), heading, keepKmh);
     }
 
-    public int roadSegmentCount() { return roads.segmentCount(); }
+    public int roadSegmentCount() { return WazeSegmentSource.get(app).segmentCount(); }
 
     /**
      * Looks ahead along the travel direction for the point where the posted limit changes.
@@ -40,7 +40,7 @@ public final class HazardRepository {
         for (int d = 50; d <= 600; d += 50) {
             double pLat = lat + d * Math.cos(b) / 111320d;
             double pLng = lng + d * Math.sin(b) / (111320d * cosLat);
-            WazeSegmentSource.Match m = roads.query(pLat, pLng, bearing, 0);
+            WazeSegmentSource.Match m = WazeSegmentSource.get(app).query(pLat, pLng, bearing, 0);
             if (m == null || m.limitKmh <= 0) continue;
             if (m.limitKmh != currentLimit) {
                 outDist[0] = d;

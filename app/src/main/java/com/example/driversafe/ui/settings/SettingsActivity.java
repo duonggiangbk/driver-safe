@@ -1,11 +1,17 @@
 package com.example.driversafe.ui.settings;
 
 import com.example.driversafe.R;
+import com.example.driversafe.data.DataUpdater;
 import com.example.driversafe.data.Prefs;
 
+import android.content.Context;
 import android.os.Bundle;
+import android.widget.Button;
 import android.widget.SeekBar;
 import android.widget.TextView;
+
+import java.text.DateFormat;
+import java.util.Date;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
@@ -29,6 +35,7 @@ public class SettingsActivity extends AppCompatActivity {
         bindSwitch(R.id.switch_overlay, Prefs.KEY_OVERLAY, vm.overlay());
         bindSwitch(R.id.switch_alert_popup, Prefs.KEY_ALERT_POPUP, vm.alertPopup());
         bindSwitch(R.id.switch_keep_screen, Prefs.KEY_KEEP_SCREEN, vm.keepScreen());
+        bindDataUpdate();
         bindSeek(R.id.seek_tolerance, R.id.label_tolerance, R.string.setting_tolerance,
                 Prefs.KEY_TOLERANCE, vm.toleranceKmh(), 0, 20, 1);
         bindSeek(R.id.seek_warn_distance, R.id.label_warn_distance, R.string.setting_warn_distance,
@@ -41,6 +48,43 @@ public class SettingsActivity extends AppCompatActivity {
     public boolean onSupportNavigateUp() {
         finish();
         return true;
+    }
+
+    private void bindDataUpdate() {
+        Prefs prefs = new Prefs(this);
+        SwitchMaterial sw = findViewById(R.id.switch_auto_update);
+        sw.setChecked(prefs.autoUpdate());
+        sw.setOnCheckedChangeListener((b, checked) -> {
+            vm.setBoolean(Prefs.KEY_AUTO_UPDATE, checked);
+            DataUpdater.schedule(this, checked);
+        });
+        TextView status = findViewById(R.id.text_data_status);
+        Button check = findViewById(R.id.button_check_data);
+        renderDataStatus(status, prefs);
+        check.setOnClickListener(v -> {
+            check.setEnabled(false);
+            status.setText(R.string.data_checking);
+            Context app = getApplicationContext();
+            new Thread(() -> {
+                DataUpdater.checkAndUpdate(app, true);
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    renderDataStatus(status, new Prefs(app));
+                    check.setEnabled(true);
+                });
+            }, "DataUpdateManual").start();
+        });
+    }
+
+    private void renderDataStatus(TextView view, Prefs prefs) {
+        long at = prefs.dataLastCheck();
+        String s = prefs.dataStatus();
+        if (at <= 0 || s == null || s.isEmpty()) {
+            view.setText(R.string.data_never_checked);
+            return;
+        }
+        String when = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(at));
+        view.setText(getString(R.string.data_last_check, s, when));
     }
 
     private void bindSwitch(@IdRes int id, String key, boolean value) {

@@ -12,6 +12,17 @@
             android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_alert_popup"/>
         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_keep_screen"
             android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_keep_screen"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_auto_update"
+            android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_auto_update"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/text_data_status" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1" android:textSize="13sp"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/button_check_data"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/data_check_now"/>
+        </LinearLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/osm_attribution" android:textSize="12sp"/>
         <TextView android:id="@+id/label_tolerance" android:layout_width="match_parent"

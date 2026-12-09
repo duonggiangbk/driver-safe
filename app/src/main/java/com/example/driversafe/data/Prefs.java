@@ -24,6 +24,9 @@ public final class Prefs {
     public static final String KEY_PITCH_OFFSET = "pitch_offset";
     public static final String KEY_ROLL_OFFSET = "roll_offset";
     public static final String KEY_ALERT_POPUP = "alert_popup";
+    public static final String KEY_AUTO_UPDATE = "auto_update_data";
+    public static final String KEY_DATA_LAST_CHECK = "data_last_check";
+    public static final String KEY_DATA_STATUS = "data_status";
 
     private final SharedPreferences sp;
 
@@ -44,6 +47,13 @@ public final class Prefs {
         sp.edit().putFloat(KEY_PITCH_OFFSET, pitch).putFloat(KEY_ROLL_OFFSET, roll).apply();
     }
     public boolean alertPopup() { return sp.getBoolean(KEY_ALERT_POPUP, true); }
+
+    public boolean autoUpdate() { return sp.getBoolean(KEY_AUTO_UPDATE, true); }
+    public long dataLastCheck() { return sp.getLong(KEY_DATA_LAST_CHECK, 0L); }
+    public String dataStatus() { return sp.getString(KEY_DATA_STATUS, null); }
+    public void putDataStatus(String status, long time) {
+        sp.edit().putString(KEY_DATA_STATUS, status).putLong(KEY_DATA_LAST_CHECK, time).apply();
+    }
 
     public void putBoolean(String key, boolean value) { sp.edit().putBoolean(key, value).apply(); }
     public void putInt(String key, int value) { sp.edit().putInt(key, value).apply(); }

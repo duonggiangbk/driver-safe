@@ -88,6 +88,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         setContentView(R.layout.activity_main);
         vm = new ViewModelProvider(this).get(MainViewModel.class);
         prefs = new Prefs(this);
+        com.example.driversafe.data.DataUpdater.schedule(this, prefs.autoUpdate());
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
 
         speedText = findViewById(R.id.speed_text);

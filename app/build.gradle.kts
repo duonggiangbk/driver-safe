@@ -26,6 +26,14 @@ android {
         versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField(
+            "String", "DATA_URL",
+            "\"https://github.com/DangLamTung/navbridge/releases/download/offline-data-latest\""
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
