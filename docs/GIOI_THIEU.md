@@ -12,10 +12,33 @@ DriverSafe cảnh báo **tốc độ giới hạn**, **camera phạt nguội** v
 | Biển báo tiếp theo | Loại biển và khoảng cách tới biển |
 | Đọc cảnh báo (TTS) | Ví dụ: “Phía trước 500 mét, camera phạt vượt đèn đỏ” |
 | Cửa sổ nổi PiP | Khi thoát ra màn hình chính vẫn thấy tốc độ và biển giới hạn |
-| Android Auto | Thẻ hiển thị đồng hồ, biển giới hạn, camera, biển tiếp theo và dòng cảnh báo |
+| Popup cảnh báo | Hiện cảnh báo camera đè lên ứng dụng khác (Maps…) |
+| Độ dốc / nghiêng | Hiển thị độ nghiêng xe, có nút hiệu chỉnh |
+| Nhắc nghỉ ngơi | Nhắc dừng nghỉ khi lái xe liên tục lâu |
+| Android Auto | Lưới ô hình ảnh lớn: giới hạn, tốc độ, camera, biển tiếp theo; tự xuống dòng khi màn hình nhỏ |
+| Dữ liệu offline, tự cập nhật | Dữ liệu camera/biển báo lưu sẵn trong máy, tự tải bản mới khi có cập nhật |
 | Chế độ toàn màn hình | Ẩn thanh trạng thái khi mở app, hiện lại khi thoát |
 
-## Ảnh chụp trên điện thoại (Galaxy S25 Ultra)
+## Ảnh chụp phiên bản 1.4
+
+| Điện thoại – đang lái | Điện thoại – điều khiển |
+|---|---|
+| ![Đang lái](playstore/screenshots/01_phone_dashboard.png) | ![Điều khiển](playstore/screenshots/02_phone_controls.png) |
+
+| Android Auto (1) | Android Auto (2) |
+|---|---|
+| ![Android Auto 1](playstore/screenshots/03_android_auto_1.png) | ![Android Auto 2](playstore/screenshots/04_android_auto_2.png) |
+
+Nội dung giới thiệu trên Google Play (tiếng Việt và tiếng Anh): [playstore/listing.md](playstore/listing.md).
+
+## Có gì mới trong 1.4
+
+- Giao diện Android Auto mới dạng lưới ô hình ảnh lớn, ít chữ, dễ nhìn khi lái.
+- Tự động cập nhật dữ liệu camera phạt nguội và biển báo mới (chạy nền, không cần mở app).
+- Giảm dung lượng APK (R8/ProGuard, rút gọn tài nguyên).
+- Sửa lỗi cửa sổ nổi và chế độ hình-trong-hình (PiP).
+
+## Ảnh chụp trên điện thoại (Galaxy S25 Ultra – bản cũ)
 
 | Đang lái | Có cảnh báo camera | Cửa sổ nổi PiP |
 |---|---|---|
@@ -27,22 +50,22 @@ DriverSafe cảnh báo **tốc độ giới hạn**, **camera phạt nguội** v
 
 ## Android Auto (head unit GM info 3.7)
 
-![android auto](screenshots/gminfo_normal.png)
+![android auto](playstore/screenshots/03_android_auto_1.png)
 
-Thẻ DriverSafe nằm cạnh Google Maps. Thẻ hiển thị:
+Màn hình DriverSafe trên xe là lưới các ô hình ảnh lớn, chủ yếu truyền tải bằng hình:
 
 - Biển giới hạn tốc độ và tốc độ hiện tại.
-- Khoảng cách tới camera kèm thanh tiến trình.
+- Camera phạt nguội phía trước kèm khoảng cách.
 - Biển báo tiếp theo.
-- Nút Bắt đầu/Dừng và dòng thông báo cảnh báo bên phải nút.
+- Nút Bắt đầu/Dừng.
 
-Cảnh báo được đọc qua loa xe.
-
-> **Lưu ý:** App đang đăng ký với Android Auto dưới dạng **ứng dụng media**. Host vẽ lớp phủ tối (scrim) lên ảnh bìa media nên thẻ trông hơi mờ hoặc xám. Khi phát hành lên Play Store, app sẽ chuyển sang loại ứng dụng khác (Car App Library – Navigation/POI). Khi đó giao diện sẽ sắc nét và không còn lớp phủ.
+Chữ trong ô được rút gọn và tự xuống dòng khi màn hình nhỏ. Cảnh báo được đọc qua loa xe.
 
 ## Nguồn dữ liệu
 
-Toàn bộ dữ liệu về giới hạn tốc độ, camera và biển báo lấy từ **navbridge**. Vị trí và tốc độ lấy từ GPS của điện thoại.
+Toàn bộ dữ liệu về giới hạn tốc độ, camera và biển báo lấy từ **navbridge** và được lưu offline trong máy. Vị trí và tốc độ lấy từ GPS của điện thoại.
+
+Ứng dụng định kỳ kiểm tra dữ liệu mới bằng `DataUpdater` (chạy nền qua JobService). Khi có dữ liệu camera phạt nguội hoặc biển báo mới, ứng dụng tự tải về và thay thế dữ liệu cũ.
 
 ## Giả lập để kiểm thử (chỉ bản debug)
 
