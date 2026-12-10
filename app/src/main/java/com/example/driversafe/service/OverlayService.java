@@ -11,6 +11,7 @@ import com.example.driversafe.ui.main.SpeedometerView;
 import android.annotation.SuppressLint;
 import android.app.Service;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.IBinder;
@@ -51,6 +52,7 @@ public class OverlayService extends Service {
     private TextView unitText;
     private LimitSignView sign;
     private WindowManager.LayoutParams params;
+    private int lastOrientation;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -151,6 +153,7 @@ public class OverlayService extends Service {
 
     @SuppressLint({"InflateParams", "ClickableViewAccessibility"})
     private void addBubble() {
+        lastOrientation = getResources().getConfiguration().orientation;
         bubble = LayoutInflater.from(this).inflate(R.layout.overlay_bubble, null);
         speedText = bubble.findViewById(R.id.bubble_speed);
         unitText = bubble.findViewById(R.id.bubble_unit);
@@ -209,6 +212,27 @@ public class OverlayService extends Service {
         });
         if (appVisible()) bubble.setVisibility(View.GONE);
         windowManager.addView(bubble, params);
+    }
+
+    /** The bubble is larger in portrait (layout-port), so re-inflate it when the orientation flips. */
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (bubble == null || windowManager == null || newConfig.orientation == lastOrientation) return;
+        int x = params.x;
+        int y = params.y;
+        try {
+            windowManager.removeView(bubble);
+        } catch (RuntimeException ignored) {
+        }
+        bubble = null;
+        addBubble();
+        int margin = Math.round(SpeedometerView.dp(this, 60));
+        params.x = Math.max(0, Math.min(x, getResources().getDisplayMetrics().widthPixels - margin));
+        params.y = Math.max(0, Math.min(y, getResources().getDisplayMetrics().heightPixels - margin));
+        windowManager.updateViewLayout(bubble, params);
+        DrivingState.Snapshot s = DrivingState.live().getValue();
+        if (s != null) render(s);
     }
 
     private void render(DrivingState.Snapshot s) {
