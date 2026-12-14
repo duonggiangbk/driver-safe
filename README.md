@@ -38,7 +38,7 @@ Nội dung giới thiệu trên Google Play (tiếng Việt và tiếng Anh): [d
 - Giảm dung lượng APK (R8/ProGuard, rút gọn tài nguyên).
 - Sửa lỗi cửa sổ nổi và chế độ hình-trong-hình (PiP).
 
-## Ảnh chụp trên điện thoại (Galaxy S25 Ultra – bản cũ)
+## Ảnh chụp trên điện thoại
 
 | Đang lái | Có cảnh báo camera | Cửa sổ nổi PiP |
 |---|---|---|
@@ -48,7 +48,7 @@ Nội dung giới thiệu trên Google Play (tiếng Việt và tiếng Anh): [d
 - **Cảnh báo:** khung cảnh báo màu đỏ/cam hiện kèm khoảng cách, đồng thời đọc thành tiếng.
 - **PiP:** khi về màn hình chính, cửa sổ nổi hiển thị tốc độ hiện tại và biển giới hạn.
 
-## Android Auto (head unit GM info 3.7)
+## Android Auto
 
 ![Android Auto](docs/playstore/screenshots/03_android_auto_1.png)
 
