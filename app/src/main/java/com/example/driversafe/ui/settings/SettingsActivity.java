@@ -31,6 +31,11 @@ public class SettingsActivity extends AppCompatActivity {
         vm = new ViewModelProvider(this).get(SettingsViewModel.class);
 
         bindSwitch(R.id.switch_voice, Prefs.KEY_VOICE, vm.voice());
+        bindSwitch(R.id.switch_voice_camera, Prefs.KEY_VOICE_CAMERA, vm.voiceCamera());
+        bindSwitch(R.id.switch_voice_overspeed, Prefs.KEY_VOICE_OVERSPEED, vm.voiceOverspeed());
+        bindSwitch(R.id.switch_voice_speed_limit, Prefs.KEY_VOICE_SPEED_LIMIT, vm.voiceSpeedLimit());
+        bindSwitch(R.id.switch_voice_hazard, Prefs.KEY_VOICE_HAZARD, vm.voiceHazard());
+        bindSwitch(R.id.switch_voice_rest, Prefs.KEY_VOICE_REST, vm.voiceRest());
         bindSwitch(R.id.switch_beep, Prefs.KEY_OVERSPEED_BEEP, vm.overspeedBeep());
         bindSwitch(R.id.switch_overlay, Prefs.KEY_OVERLAY, vm.overlay());
         bindSwitch(R.id.switch_alert_popup, Prefs.KEY_ALERT_POPUP, vm.alertPopup());

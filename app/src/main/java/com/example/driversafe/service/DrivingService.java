@@ -80,8 +80,25 @@ public class DrivingService extends Service implements LocationListener {
     private static final long UNDERSPEED_REPEAT_MS = 15_000;
     private static final long LOOKAHEAD_MS = 2_000;
     private static final float CAMERA_NEAR_M = 150f;
+    /** Consecutive fixes that must agree before a hazard / next-limit / overspeed is announced. */
+    private static final int CONFIRM_FIXES = 2;
+    /** Consecutive "no limit change ahead" readings before the next-limit announcement is re-armed. */
+    private static final int NEXT_LIMIT_CLEAR_FIXES = 3;
+    /** Releases audio focus even if the TTS engine never reports the end of an utterance. */
+    private static final long SPEECH_TIMEOUT_MS = 20_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final AnnouncementQueue announcer = new AnnouncementQueue(handler, this::deliverAnnouncement);
+    private final Runnable speechTimeout = this::onUtteranceFinished;
+    /** Nearest hazard ahead at the latest fix and how many consecutive fixes have agreed on it. */
+    @Nullable private String currentHazardId;
+    private int currentHazardCount;
+    private int pendingNextLimit;
+    private int pendingNextLimitCount;
+    private int zeroNextLimitCount;
+    private int overspeedCount;
+    private int lastSpeedKmh;
+    private int lastLimitKmh;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** Speed limit of the matched navbridge road segment (0 = unknown). */
     private int lastRoadLimit;
@@ -149,8 +166,11 @@ public class DrivingService extends Service implements LocationListener {
             tts.setAudioAttributes(speech);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {}
-                @Override public void onDone(String id) { releaseFocusIfIdle(); }
-                @Override public void onError(String id) { releaseFocusIfIdle(); }
+                @Override public void onDone(String id) { handler.post(DrivingService.this::onUtteranceFinished); }
+                @Override public void onError(String id) { handler.post(DrivingService.this::onUtteranceFinished); }
+                @Override public void onStop(String id, boolean interrupted) {
+                    handler.post(DrivingService.this::onUtteranceFinished);
+                }
             });
             int r = tts.setLanguage(new Locale("vi", "VN"));
             ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
@@ -272,6 +292,15 @@ public class DrivingService extends Service implements LocationListener {
             return;
         }
         running = true;
+        announcer.clear();
+        handler.removeCallbacks(speechTimeout);
+        abandonFocus();
+        currentHazardId = null;
+        currentHazardCount = 0;
+        pendingNextLimit = 0;
+        pendingNextLimitCount = 0;
+        zeroNextLimitCount = 0;
+        overspeedCount = 0;
         announced.clear();
         nearAnnounced.clear();
         nextLimitKmh = 0;
@@ -298,6 +327,7 @@ public class DrivingService extends Service implements LocationListener {
         running = false;
         simulator.stop();
         handler.removeCallbacks(watchdog);
+        stopSpeech();
         locationManager.removeUpdates(this);
         stopService(new Intent(this, OverlayService.class));
         DrivingState.reset();
@@ -336,39 +366,38 @@ public class DrivingService extends Service implements LocationListener {
 
         Hazard next = repository.nearestAhead(location, prefs.warnDistanceM(), distance);
         float nextDist = next != null ? distance[0] : 0;
+        if (next != null && next.id.equals(currentHazardId)) {
+            currentHazardCount++;
+        } else {
+            currentHazardId = next != null ? next.id : null;
+            currentHazardCount = next != null ? 1 : 0;
+        }
         if (next != null) {
             if (nextDist <= PASSED_SIGN_M) applySign(next);
-            if (!announced.contains(next.id)) {
-                announced.add(next.id);
-                String text = HazardText.announcement(this, next, nextDist);
-                speak(text, next.id);
-                postAlert(HazardText.label(this, next), text,
-                        next.type == Hazard.Type.CAMERA ? DrivingAlert.Level.CRITICAL : DrivingAlert.Level.WARNING);
-                if (nextDist <= CAMERA_NEAR_M) nearAnnounced.add(next.id);
-            } else if (next.type == Hazard.Type.CAMERA && nextDist <= CAMERA_NEAR_M
-                    && nextDist > PASSED_SIGN_M && !nearAnnounced.contains(next.id)) {
-                nearAnnounced.add(next.id);
-                int d = Math.round(nextDist / 10f) * 10;
-                String text = next.limitKmh > 0
-                        ? getString(R.string.announce_camera_near, d, next.limitKmh)
-                        : getString(R.string.announce_camera_near_nolimit, d);
-                speak(text, next.id + "#near");
-                postAlert(HazardText.label(this, next), text, DrivingAlert.Level.CRITICAL);
-            }
+            if (currentHazardCount >= CONFIRM_FIXES) announceHazard(next, nextDist);
         }
         forgetFarHazards(location);
 
         int limit = currentLimit(next);
         lookAheadLimit(location, limit, now);
         boolean over = limit > 0 && speedKmh > limit + prefs.toleranceKmh();
-        if (over) warnOverspeed(limit, now);
+        lastSpeedKmh = speedKmh;
+        lastLimitKmh = limit;
+        if (over) {
+            overspeedCount++;
+            warnOverspeed(limit, now);
+        } else {
+            overspeedCount = 0;
+        }
         int minLimit = 0;
         boolean under = !over && minLimit > 0 && speedKmh >= MOVING_KMH && speedKmh < minLimit;
         if (under && now - lastUnderspeedVoice > UNDERSPEED_REPEAT_MS) {
             lastUnderspeedVoice = now;
             String text = getString(R.string.announce_underspeed, minLimit);
-            speak(text, "underspeed");
-            postAlert(getString(R.string.alert_underspeed_title), text, DrivingAlert.Level.WARNING);
+            String title = getString(R.string.alert_underspeed_title);
+            announcer.offer("underspeed", 1, 10_000,
+                    () -> new AnnouncementQueue.Message(title, text, DrivingAlert.Level.WARNING,
+                            prefs.voiceOverspeed()), null);
         }
 
         checkRest();
@@ -400,17 +429,81 @@ public class DrivingService extends Service implements LocationListener {
         if (nl <= 0) {
             nextLimitKmh = 0;
             nextLimitDistM = 0;
-            lastAnnouncedNextLimit = 0;
+            pendingNextLimit = 0;
+            pendingNextLimitCount = 0;
+            // Only forget the last announcement after several empty lookups, so a flickering
+            // lookup does not re-announce the same upcoming limit.
+            if (++zeroNextLimitCount >= NEXT_LIMIT_CLEAR_FIXES) lastAnnouncedNextLimit = 0;
             return;
         }
+        zeroNextLimitCount = 0;
         nextLimitKmh = nl;
         nextLimitDistM = Math.round(lookaheadDist[0]);
-        if (nl != lastAnnouncedNextLimit) {
-            lastAnnouncedNextLimit = nl;
-            String text = getString(R.string.announce_next_limit, nl, Math.round(nextLimitDistM / 10f) * 10);
-            speak(text, "nextlimit" + nl);
-            postAlert(getString(R.string.alert_next_limit_title, nl), text, DrivingAlert.Level.WARNING);
+        if (nl == pendingNextLimit) {
+            pendingNextLimitCount++;
+        } else {
+            pendingNextLimit = nl;
+            pendingNextLimitCount = 1;
         }
+        if (pendingNextLimitCount >= CONFIRM_FIXES && nl != lastAnnouncedNextLimit) {
+            lastAnnouncedNextLimit = nl;
+            String title = getString(R.string.alert_next_limit_title, nl);
+            announcer.offer("nextlimit", 1, 10_000, () -> {
+                if (nextLimitKmh != nl || nextLimitDistM <= 0) return null;
+                String text = getString(R.string.announce_next_limit, nl,
+                        Math.round(nextLimitDistM / 10f) * 10);
+                return new AnnouncementQueue.Message(title, text, DrivingAlert.Level.WARNING,
+                        prefs.voiceSpeedLimit());
+            }, () -> {
+                if (lastAnnouncedNextLimit == nl) lastAnnouncedNextLimit = 0;
+            });
+        }
+    }
+
+    /**
+     * Queues the announcement for a confirmed hazard ahead. The text is rebuilt from the latest fix
+     * when it is actually spoken, and dropped if the hazard is no longer ahead or already passed.
+     */
+    private void announceHazard(Hazard next, float nextDist) {
+        String id = next.id;
+        boolean camera = next.type == Hazard.Type.CAMERA;
+        String title = HazardText.label(this, next);
+        if (!announced.contains(id)) {
+            announced.add(id);
+            if (nextDist <= CAMERA_NEAR_M) nearAnnounced.add(id);
+            announcer.offer(id, camera ? 2 : 1, 15_000, () -> {
+                float d = distanceToCurrent(next);
+                if (d <= PASSED_SIGN_M) return null;
+                return new AnnouncementQueue.Message(title, HazardText.announcement(this, next, d),
+                        camera ? DrivingAlert.Level.CRITICAL : DrivingAlert.Level.WARNING,
+                        camera ? prefs.voiceCamera() : prefs.voiceHazard());
+            }, () -> {
+                announced.remove(id);
+                nearAnnounced.remove(id);
+            });
+        } else if (camera && nextDist <= CAMERA_NEAR_M && nextDist > PASSED_SIGN_M
+                && !nearAnnounced.contains(id) && !announcer.isPending(id)) {
+            nearAnnounced.add(id);
+            announcer.offer(id + "#near", 2, 8_000, () -> {
+                float d = distanceToCurrent(next);
+                if (d <= PASSED_SIGN_M || d > CAMERA_NEAR_M) return null;
+                int rounded = Math.round(d / 10f) * 10;
+                String text = next.limitKmh > 0
+                        ? getString(R.string.announce_camera_near, rounded, next.limitKmh)
+                        : getString(R.string.announce_camera_near_nolimit, rounded);
+                return new AnnouncementQueue.Message(title, text, DrivingAlert.Level.CRITICAL,
+                        prefs.voiceCamera());
+            }, () -> nearAnnounced.remove(id));
+        }
+    }
+
+    /** Distance from the latest fix to a hazard, or -1 if it is no longer the hazard ahead. */
+    private float distanceToCurrent(Hazard h) {
+        Location here = lastLocation;
+        if (!running || here == null || !h.id.equals(currentHazardId)) return -1f;
+        float[] r = new float[1];
+        Location.distanceBetween(here.getLatitude(), here.getLongitude(), h.lat, h.lon, r);
+        return r[0];
     }
 
     /** Applies a sign once the driver has reached it. */
@@ -463,11 +556,17 @@ public class DrivingService extends Service implements LocationListener {
             lastBeep = now;
             tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 400);
         }
-        if (now - lastOverspeedVoice > OVERSPEED_REPEAT_MS) {
+        if (overspeedCount >= CONFIRM_FIXES && now - lastOverspeedVoice > OVERSPEED_REPEAT_MS) {
             lastOverspeedVoice = now;
-            String text = getString(R.string.announce_overspeed, limit);
-            speak(text, "overspeed");
-            postAlert(getString(R.string.alert_overspeed_title), text, DrivingAlert.Level.CRITICAL);
+            String title = getString(R.string.alert_overspeed_title);
+            announcer.offer("overspeed", 2, 6_000, () -> {
+                // Re-check at speaking time: the driver may already have slowed down.
+                if (!running || lastLimitKmh <= 0
+                        || lastSpeedKmh <= lastLimitKmh + prefs.toleranceKmh()) return null;
+                return new AnnouncementQueue.Message(title,
+                        getString(R.string.announce_overspeed, lastLimitKmh), DrivingAlert.Level.CRITICAL,
+                        prefs.voiceOverspeed());
+            }, null);
         }
     }
 
@@ -477,8 +576,10 @@ public class DrivingService extends Service implements LocationListener {
         if (drivingMillis - lastRestReminderMillis >= restMs) {
             lastRestReminderMillis = drivingMillis;
             String text = getString(R.string.announce_rest, prefs.restMinutes());
-            speak(text, "rest");
-            postAlert(getString(R.string.alert_rest_title), text, DrivingAlert.Level.WARNING);
+            String title = getString(R.string.alert_rest_title);
+            announcer.offer("rest", 0, 60_000,
+                    () -> new AnnouncementQueue.Message(title, text, DrivingAlert.Level.WARNING,
+                            prefs.voiceRest()), null);
         }
     }
 
@@ -521,16 +622,43 @@ public class DrivingService extends Service implements LocationListener {
         }
     }
 
-    private void speak(String text, String utteranceId) {
-        if (!prefs.voice() || tts == null || !ttsReady) return;
+    /**
+     * Shows the alert and speaks it. Returns true while speech is in progress; the queue then
+     * waits for {@link #onUtteranceFinished()} before starting its 5 s gap.
+     */
+    private boolean deliverAnnouncement(String key, AnnouncementQueue.Message m) {
+        postAlert(m.title, m.text, m.level);
+        if (!m.speak || !prefs.voice() || tts == null || !ttsReady) return false;
         if (audioManager != null && focusRequest != null) audioManager.requestAudioFocus(focusRequest);
-        tts.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId);
+        int result = tts.speak(m.text, TextToSpeech.QUEUE_FLUSH, null, key);
+        if (result == TextToSpeech.SUCCESS) {
+            handler.removeCallbacks(speechTimeout);
+            handler.postDelayed(speechTimeout, SPEECH_TIMEOUT_MS);
+            return true;
+        }
+        abandonFocus();
+        return false;
     }
 
-    private void releaseFocusIfIdle() {
-        if (tts != null && !tts.isSpeaking() && audioManager != null && focusRequest != null) {
+    /** Runs on the main thread when an utterance ends (done, error, stopped or timed out). */
+    private void onUtteranceFinished() {
+        handler.removeCallbacks(speechTimeout);
+        abandonFocus();
+        announcer.onSpeechFinished();
+    }
+
+    /** Releases the ducking focus so other apps' media returns to full volume. */
+    private void abandonFocus() {
+        if (audioManager != null && focusRequest != null) {
             audioManager.abandonAudioFocusRequest(focusRequest);
         }
+    }
+
+    private void stopSpeech() {
+        announcer.clear();
+        handler.removeCallbacks(speechTimeout);
+        if (tts != null) tts.stop();
+        abandonFocus();
     }
 
     private void publish(boolean hasFix, int speed, int limit, int minLimit, boolean over, boolean under,
@@ -596,6 +724,7 @@ public class DrivingService extends Service implements LocationListener {
             unregisterReceiver(simReceiver);
             simReceiver = null;
         }
+        stopSpeech();
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
         locationManager.removeUpdates(this);

@@ -15,6 +15,11 @@ import android.content.SharedPreferences;
 public final class Prefs {
     private static final String FILE = "driversafe_prefs";
     public static final String KEY_VOICE = "voice";
+    public static final String KEY_VOICE_CAMERA = "voice_camera";
+    public static final String KEY_VOICE_OVERSPEED = "voice_overspeed";
+    public static final String KEY_VOICE_SPEED_LIMIT = "voice_speed_limit";
+    public static final String KEY_VOICE_HAZARD = "voice_hazard";
+    public static final String KEY_VOICE_REST = "voice_rest";
     public static final String KEY_OVERSPEED_BEEP = "overspeed_beep";
     public static final String KEY_TOLERANCE = "tolerance";
     public static final String KEY_WARN_DISTANCE = "warn_distance";
@@ -35,6 +40,11 @@ public final class Prefs {
     }
 
     public boolean voice() { return sp.getBoolean(KEY_VOICE, true); }
+    public boolean voiceCamera() { return sp.getBoolean(KEY_VOICE_CAMERA, true); }
+    public boolean voiceOverspeed() { return sp.getBoolean(KEY_VOICE_OVERSPEED, true); }
+    public boolean voiceSpeedLimit() { return sp.getBoolean(KEY_VOICE_SPEED_LIMIT, true); }
+    public boolean voiceHazard() { return sp.getBoolean(KEY_VOICE_HAZARD, true); }
+    public boolean voiceRest() { return sp.getBoolean(KEY_VOICE_REST, true); }
     public boolean overspeedBeep() { return sp.getBoolean(KEY_OVERSPEED_BEEP, true); }
     public int toleranceKmh() { return sp.getInt(KEY_TOLERANCE, 5); }
     public int warnDistanceM() { return sp.getInt(KEY_WARN_DISTANCE, 500); }

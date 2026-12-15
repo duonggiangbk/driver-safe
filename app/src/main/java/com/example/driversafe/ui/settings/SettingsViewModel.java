@@ -16,6 +16,11 @@ public class SettingsViewModel extends AndroidViewModel {
     }
 
     public boolean voice() { return prefs.voice(); }
+    public boolean voiceCamera() { return prefs.voiceCamera(); }
+    public boolean voiceOverspeed() { return prefs.voiceOverspeed(); }
+    public boolean voiceSpeedLimit() { return prefs.voiceSpeedLimit(); }
+    public boolean voiceHazard() { return prefs.voiceHazard(); }
+    public boolean voiceRest() { return prefs.voiceRest(); }
     public boolean overspeedBeep() { return prefs.overspeedBeep(); }
     public boolean overlay() { return prefs.overlay(); }
     public boolean alertPopup() { return prefs.alertPopup(); }

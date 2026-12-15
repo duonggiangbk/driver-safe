@@ -80,6 +80,11 @@
 
     <string name="settings_title">Cài đặt</string>
     <string name="setting_voice">Cảnh báo bằng giọng nói</string>
+    <string name="setting_voice_camera">Đọc cảnh báo camera</string>
+    <string name="setting_voice_overspeed">Đọc cảnh báo quá tốc độ</string>
+    <string name="setting_voice_speed_limit">Đọc thay đổi giới hạn tốc độ</string>
+    <string name="setting_voice_hazard">Đọc biển báo/nguy hiểm khác</string>
+    <string name="setting_voice_rest">Đọc nhắc nghỉ ngơi</string>
     <string name="setting_beep">Bíp khi vượt tốc độ</string>
     <string name="setting_overlay">Bong bóng tốc độ nổi</string>
     <string name="setting_keep_screen">Giữ màn hình luôn sáng</string>

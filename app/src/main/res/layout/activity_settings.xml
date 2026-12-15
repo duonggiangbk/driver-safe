@@ -4,6 +4,21 @@
         android:orientation="vertical" android:padding="16dp">
         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice"
             android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_voice"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice_camera"
+            android:layout_width="match_parent" android:layout_height="48dp" android:paddingStart="24dp"
+            android:text="@string/setting_voice_camera"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice_overspeed"
+            android:layout_width="match_parent" android:layout_height="48dp" android:paddingStart="24dp"
+            android:text="@string/setting_voice_overspeed"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice_speed_limit"
+            android:layout_width="match_parent" android:layout_height="48dp" android:paddingStart="24dp"
+            android:text="@string/setting_voice_speed_limit"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice_hazard"
+            android:layout_width="match_parent" android:layout_height="48dp" android:paddingStart="24dp"
+            android:text="@string/setting_voice_hazard"/>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_voice_rest"
+            android:layout_width="match_parent" android:layout_height="48dp" android:paddingStart="24dp"
+            android:text="@string/setting_voice_rest"/>
         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_beep"
             android:layout_width="match_parent" android:layout_height="56dp" android:text="@string/setting_beep"/>
         <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/switch_overlay"
