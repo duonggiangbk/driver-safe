@@ -40,9 +40,10 @@ public class CarLanesView extends View {
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         float d = getResources().getDisplayMetrics().density;
-        int laneColor = over ? 0xFFFF4D4D : 0xFF7CFF4F;
+        int laneColor = getContext().getColor(over ? com.example.driversafe.R.color.sign_red
+                : com.example.driversafe.R.color.lime);
         road.setShader(new LinearGradient(0, 0, 0, h, 0x00000000,
-                (over ? 0x33FF4D4D : 0x337CFF4F), Shader.TileMode.CLAMP));
+                laneColor & 0x33FFFFFF, Shader.TileMode.CLAMP));
         Path roadPath = new Path();
         roadPath.moveTo(w * 0.42f, 0);
         roadPath.lineTo(w * 0.58f, 0);
@@ -52,7 +53,7 @@ public class CarLanesView extends View {
         c.drawPath(roadPath, road);
 
         lane.setColor(laneColor);
-        lane.setStrokeWidth(4 * d);
+        lane.setStrokeWidth(3 * d);
         lane.setPathEffect(new DashPathEffect(new float[]{18 * d, 14 * d}, -phase));
         c.drawLine(w * 0.42f, 0, w * 0.14f, h, lane);
         c.drawLine(w * 0.58f, 0, w * 0.86f, h, lane);

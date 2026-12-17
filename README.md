@@ -19,6 +19,10 @@ DriverSafe cảnh báo **tốc độ giới hạn**, **camera phạt nguội** v
 | Dữ liệu offline, tự cập nhật | Dữ liệu camera/biển báo lưu sẵn trong máy, tự tải bản mới khi có cập nhật |
 | Chế độ toàn màn hình | Ẩn thanh trạng thái khi mở app, hiện lại khi thoát |
 
+Trên điện thoại, thanh điều khiển luôn nằm dưới cùng. Bảng đồng hồ và cài đặt chuyển sang hai cột khi vùng hiển thị rộng từ 600 dp. Khi chưa có tín hiệu GPS, `--` biểu thị chưa có số đo, khác với tốc độ 0 km/h.
+
+Trên Android Auto, đồng hồ hiển thị đơn vị km/h ngay trong ô tốc độ. Khoảng cách nằm trong ô cảnh báo và biển kế tiếp; thanh bên dưới đầy dần khi xe đến gần trong phạm vi 1 km.
+
 ## Ảnh chụp phiên bản 1.4
 
 | Điện thoại – đang lái | Điện thoại – điều khiển |

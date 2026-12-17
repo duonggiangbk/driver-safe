@@ -74,9 +74,15 @@
     <string name="status_idle">Chưa bắt đầu</string>
     <string name="status_running">Đang theo dõi</string>
     <string name="auto_tile_limit">Giới hạn</string>
-    <string name="auto_tile_speed">km/h</string>
+    <string name="auto_tile_speed">Tốc độ</string>
+    <string name="trip_ready">Sẵn sàng</string>
+    <string name="trip_hint">Nhấn Bắt đầu để theo dõi hành trình</string>
+    <string name="group_audio">Âm thanh</string>
+    <string name="group_display">Hiển thị</string>
+    <string name="group_alerts">Ngưỡng cảnh báo</string>
+    <string name="group_data">Dữ liệu hành trình</string>
     <string name="auto_tile_camera">Camera</string>
-    <string name="auto_tile_next_sign">Biển tiếp</string>
+    <string name="auto_tile_next_sign">Biển kế tiếp</string>
 
     <string name="settings_title">Cài đặt</string>
     <string name="setting_voice">Cảnh báo bằng giọng nói</string>

@@ -97,7 +97,7 @@ public class OverlayService extends Service {
         ((TextView) v.findViewById(R.id.alert_text)).setText(alert.text);
         boolean critical = alert.level == DrivingAlert.Level.CRITICAL;
         v.setBackgroundResource(critical ? R.drawable.bg_alert_red : R.drawable.bg_alert_amber);
-        ((TextView) v.findViewById(R.id.alert_icon)).setTextColor(critical ? 0xFFFF3B30 : 0xFFFFB020);
+        ((TextView) v.findViewById(R.id.alert_icon)).setTextColor(getColor(critical ? R.color.sign_red : R.color.warn_amber));
         v.setOnClickListener(x -> removePopup());
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -262,4 +262,3 @@ public class OverlayService extends Service {
         super.onDestroy();
     }
 }
-

@@ -93,6 +93,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         speedText = findViewById(R.id.speed_text);
         limitSign = findViewById(R.id.limit_sign);
+        limitSign.setShowPost(false);
         streetText = findViewById(R.id.street_text);
         minLimitText = findViewById(R.id.min_limit_text);
         carLanes = findViewById(R.id.car_lanes);
@@ -250,14 +251,18 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     }
 
     private void render(DrivingState.Snapshot s) {
-        int speed = s.hasFix ? Math.round(s.speedKmh) : 0;
-        speedText.setText(String.valueOf(speed));
-        speedText.setTextColor(ContextCompat.getColor(this, s.overSpeed ? R.color.sign_red : R.color.white));
-        limitSign.setLimit(s.limitKmh, s.overSpeed);
-        carLanes.setState(s.overSpeed, s.hasFix ? s.speedKmh : 0f);
-        streetText.setText(s.streetName != null && !s.streetName.isEmpty()
+        boolean active = s.running && s.hasFix;
+        speedText.setText(active ? String.valueOf(s.speedKmh) : getString(R.string.limit_none));
+        speedText.setContentDescription(active ? getString(R.string.speed_content_description, s.speedKmh)
+                : getString(s.running ? R.string.auto_waiting_gps : R.string.status_idle));
+        speedText.setTextColor(getColor(!active ? R.color.soft_white : s.overSpeed ? R.color.sign_red
+                : s.underSpeed ? R.color.warn_amber : R.color.white));
+        limitSign.setLimit(active ? s.limitKmh : 0, active && s.overSpeed);
+        carLanes.setState(active && s.overSpeed, active ? s.speedKmh : 0f);
+        streetText.setText(!active ? getString(s.running ? R.string.auto_waiting_gps : R.string.trip_ready)
+                : s.streetName != null && !s.streetName.isEmpty()
                 ? s.streetName : getString(R.string.street_unknown));
-        if (s.minLimitKmh > 0) {
+        if (active && s.minLimitKmh > 0) {
             minLimitText.setVisibility(View.VISIBLE);
             minLimitText.setText(getString(R.string.min_limit_value, s.minLimitKmh));
             minLimitText.setTextColor(ContextCompat.getColor(this,
@@ -265,22 +270,24 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         } else {
             minLimitText.setVisibility(View.GONE);
         }
-        if (s.nextHazard != null) {
+        boolean hasHazard = active && s.nextHazard != null && s.nextHazardDistanceM >= 0;
+        boolean near = hasHazard && s.nextHazardDistanceM <= 300;
+        hazardText.setBackgroundResource(near ? R.drawable.bg_alert_amber : R.drawable.bg_card);
+        hazardText.setTextColor(getColor(hasHazard ? R.color.warn_amber : R.color.soft_white));
+        if (hasHazard) {
             hazardText.setText(getString(R.string.next_hazard, HazardText.label(this, s.nextHazard),
                     s.nextHazardDistanceM));
         } else {
-            hazardText.setText(R.string.no_hazard);
+            hazardText.setText(active ? R.string.no_hazard : s.running ? R.string.notif_waiting_gps : R.string.trip_hint);
         }
         long minutes = s.drivingMillis / 60000L;
         timeText.setText(getString(R.string.driving_time,
                 String.format(Locale.US, "%d:%02d", minutes / 60, minutes % 60)));
-        if (!s.running) {
-            statusText.setText(R.string.status_idle);
-        } else if (!s.hasFix) {
-            statusText.setText(R.string.notif_waiting_gps);
-        } else {
-            statusText.setText(R.string.status_running);
-        }
+        statusText.setText(!s.running ? R.string.status_idle : !active ? R.string.auto_tile_wait_gps
+                : s.overSpeed ? R.string.alert_overspeed_title : s.underSpeed ? R.string.alert_underspeed_title
+                : R.string.status_running);
+        statusText.setTextColor(getColor(!s.running ? R.color.soft_white : !active ? R.color.warn_amber
+                : s.overSpeed ? R.color.sign_red : s.underSpeed ? R.color.warn_amber : R.color.lime));
         startStop.setText(s.running ? R.string.action_stop : R.string.action_start);
         startStop.setActivated(s.running);
         applyKeepScreen(s.running);

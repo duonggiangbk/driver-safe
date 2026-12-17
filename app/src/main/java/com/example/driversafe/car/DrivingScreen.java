@@ -31,6 +31,7 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.Observer;
 
 import com.example.driversafe.R;
+import com.example.driversafe.data.Hazard;
 import com.example.driversafe.domain.DrivingAlert;
 import com.example.driversafe.domain.DrivingState;
 import com.example.driversafe.service.DrivingService;
@@ -221,6 +222,7 @@ public class DrivingScreen extends Screen implements DefaultLifecycleObserver {
         return CarText.create(span);
     }
 
+    @androidx.annotation.OptIn(markerClass = androidx.car.app.annotations.ExperimentalCarApi.class)
     private Template buildGrid(CarContext ctx, DrivingState.Snapshot s,
             @Nullable DrivingAlert alert) {
         ItemList.Builder items = new ItemList.Builder();
@@ -230,19 +232,18 @@ public class DrivingScreen extends Screen implements DefaultLifecycleObserver {
         if (!s.running || !s.hasFix) {
             items.addItem(tile(AutoDashboardRenderer.renderStatusTile(s.running),
                     ctx.getString(s.running ? R.string.auto_tile_wait_gps : R.string.auto_tile_idle)));
-            items.addItem(tile(AutoDashboardRenderer.renderLimitTile(s.limitKmh, s.minLimitKmh),
+            items.addItem(tile(AutoDashboardRenderer.renderLimitTile(0, 0),
                     ctx.getString(R.string.auto_tile_limit)));
         } else {
             items.addItem(tile(AutoDashboardRenderer.renderLimitTile(s.limitKmh, s.minLimitKmh),
                     ctx.getString(R.string.auto_tile_limit)));
             items.addItem(tile(AutoDashboardRenderer.renderSpeedTile(s),
                     ctx.getString(R.string.auto_tile_speed)));
-            items.addItem(tile(AutoDashboardRenderer.renderCameraTile(s), s.nextHazard != null
-                    ? AutoDashboardRenderer.formatDist(s.nextHazardDistanceM)
-                    : ctx.getString(R.string.auto_tile_camera)));
-            items.addItem(tile(AutoDashboardRenderer.renderNextSignTile(s), s.nextLimitKmh > 0
-                    ? AutoDashboardRenderer.formatDist(s.nextLimitDistanceM)
-                    : ctx.getString(R.string.auto_tile_next_sign)));
+            String hazardLabel = s.nextHazard == null || s.nextHazard.type == Hazard.Type.CAMERA
+                    ? ctx.getString(R.string.auto_tile_camera) : HazardText.label(ctx, s.nextHazard);
+            items.addItem(tile(AutoDashboardRenderer.renderCameraTile(s), hazardLabel));
+            items.addItem(tile(AutoDashboardRenderer.renderNextSignTile(s),
+                    ctx.getString(R.string.auto_tile_next_sign)));
         }
 
         boolean running = s.running;

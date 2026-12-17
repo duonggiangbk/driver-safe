@@ -24,17 +24,18 @@ final class AutoDashboardRenderer {
     static final int SIZE = 1024;
     private static final float U = 512f;
 
-    private static final int BG = 0xFF12161E;
-    private static final int PANEL = 0xFF1E2633;
-    private static final int PANEL_NEAR = 0xFF3A1A20;
-    private static final int TRACK = 0xFF3A4454;
-    private static final int GREEN = 0xFF2ED573;
-    private static final int RED = 0xFFFF4757;
-    private static final int ORANGE = 0xFFFFA502;
-    private static final int AMBER = 0xFFFFC312;
+    private static final int BG = 0xFF0A1828;
+    private static final int PANEL = 0xFF14293D;
+    private static final int PANEL_NEAR = 0xFF421D29;
+    private static final int TRACK = 0xFF345067;
+    private static final int GREEN = 0xFF53E5BD;
+    private static final int RED = 0xFFFF777D;
+    private static final int SIGN_RED = 0xFFE0262B;
+    private static final int BLUE = 0xFF83CDFF;
+    private static final int AMBER = 0xFFFFCA64;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int TEXT = 0xFFF1F4F8;
-    private static final int MUTED = 0xFF8A94A6;
+    private static final int MUTED = 0xFFBCD0E2;
     private static final int SIGN_INK = 0xFF111111;
 
     private static final int NEAR_M = 300;
@@ -141,7 +142,7 @@ final class AutoDashboardRenderer {
         Paint p = newPaint();
         Canvas c = tileCanvas(bmp, p);
         boolean critical = alert.level == DrivingAlert.Level.CRITICAL;
-        int bg = critical ? RED : AMBER;
+        int bg = critical ? SIGN_RED : AMBER;
         int fg = critical ? WHITE : SIGN_INK;
         drawCard(c, p, TILE_BOX, bg);
         float cx = T / 2f, cy = T / 2f + 6;
@@ -180,7 +181,7 @@ final class AutoDashboardRenderer {
         if (minLimit > 0) {
             RectF badge = new RectF(cx - 70, cy + r - 32, cx + 70, cy + r + 10);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(ORANGE);
+            p.setColor(AMBER);
             c.drawRoundRect(badge, 21, 21, p);
             drawCentered(c, p, "MIN " + minLimit, badge.centerX(), badge.centerY(), 30,
                     SIGN_INK, true);
@@ -193,11 +194,11 @@ final class AutoDashboardRenderer {
         RectF arc = new RectF(cx - r, cy - r, cx + r, cy + r);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(24);
+        p.setStrokeWidth(18);
         p.setColor(TRACK);
         c.drawArc(arc, 135, 270, false, p);
 
-        int color = s == null ? MUTED : s.overSpeed ? RED : s.underSpeed ? ORANGE : GREEN;
+        int color = s == null ? MUTED : s.overSpeed ? RED : s.underSpeed ? AMBER : GREEN;
         if (s != null && s.speedKmh > 0) {
             float frac = Math.min(1f, s.speedKmh / (float) GAUGE_MAX_KMH);
             p.setColor(color);
@@ -205,7 +206,7 @@ final class AutoDashboardRenderer {
         }
         if (s != null && s.limitKmh > 0 && s.limitKmh <= GAUGE_MAX_KMH) {
             double a = Math.toRadians(135 + 270.0 * s.limitKmh / GAUGE_MAX_KMH);
-            float ri = r - 22, ro = r + 22;
+            float ri = r - 15, ro = r + 15;
             p.setStrokeWidth(6);
             p.setStrokeCap(Paint.Cap.BUTT);
             p.setColor(WHITE);
@@ -215,8 +216,9 @@ final class AutoDashboardRenderer {
         p.setStyle(Paint.Style.FILL);
 
         String txt = s != null ? String.valueOf(s.speedKmh) : "--";
-        int textColor = s == null ? MUTED : s.overSpeed ? RED : WHITE;
-        drawCentered(c, p, txt, cx, cy + 4, fitSize(p, txt, 168, 120), textColor, true);
+        int textColor = s != null && !s.overSpeed && !s.underSpeed ? WHITE : color;
+        drawCentered(c, p, txt, cx, cy - 10, fitSize(p, txt, 156, 104), textColor, true);
+        drawCentered(c, p, "km/h", cx, cy + 58, 32, color, true);
     }
 
     private static void drawCameraCard(Canvas c, Paint p, DrivingState.Snapshot s, RectF card) {
@@ -228,34 +230,38 @@ final class AutoDashboardRenderer {
         int accent = !has ? MUTED : near ? RED : GREEN;
 
         drawCard(c, p, card, bg);
-        float cx = card.centerX(), iy = card.top + 66;
+        float cx = card.centerX(), iy = card.top + card.height() * 0.31f;
         if (has && h.limitKmh > 0) {
             drawSign(c, p, cx, iy, 50, h.limitKmh);
+        } else if (has && h.type != Hazard.Type.CAMERA) {
+            drawCentered(c, p, "!", cx, iy, 96, accent, true);
         } else {
             drawCamera(c, p, cx, iy, 1.5f, accent, bg);
         }
 
         String d = has ? formatDist(dist) : "--";
-        drawCentered(c, p, d, cx, card.top + 150, fitSize(p, d, card.width() - 24, 66),
+        drawCentered(c, p, d, cx, card.top + card.height() * 0.7f, fitSize(p, d, card.width() - 24, 66),
                 !has ? MUTED : near ? RED : TEXT, true);
+        drawDistanceBar(c, p, card, has ? dist : -1, accent);
+    }
 
+    private static void drawDistanceBar(Canvas c, Paint p, RectF card, int dist, int accent) {
+        if (dist < 0) return;
         float barL = card.left + 22, barR = card.right - 22, barY = card.bottom - 20;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeWidth(10);
         p.setColor(TRACK);
         c.drawLine(barL, barY, barR, barY, p);
-        if (has) {
-            float frac = Math.max(0.04f, 1f - Math.min(1f, dist / (float) BAR_RANGE_M));
-            p.setColor(accent);
-            c.drawLine(barL, barY, barL + (barR - barL) * frac, barY, p);
-        }
+        float frac = Math.max(0.04f, 1f - Math.min(1f, dist / (float) BAR_RANGE_M));
+        p.setColor(accent);
+        c.drawLine(barL, barY, barL + (barR - barL) * frac, barY, p);
         p.setStyle(Paint.Style.FILL);
     }
 
     private static void drawNextSignCard(Canvas c, Paint p, DrivingState.Snapshot s, RectF card) {
         drawCard(c, p, card, PANEL);
-        float cx = card.centerX(), iy = card.top + 66;
+        float cx = card.centerX(), iy = card.top + card.height() * 0.31f;
         boolean has = s.nextLimitKmh > 0;
         if (has) {
             drawSign(c, p, cx, iy, 50, s.nextLimitKmh);
@@ -267,8 +273,9 @@ final class AutoDashboardRenderer {
             p.setStyle(Paint.Style.FILL);
         }
         String d = has ? formatDist(s.nextLimitDistanceM) : "--";
-        drawCentered(c, p, d, cx, card.top + 150, fitSize(p, d, card.width() - 24, 66),
+        drawCentered(c, p, d, cx, card.top + card.height() * 0.7f, fitSize(p, d, card.width() - 24, 66),
                 has ? TEXT : MUTED, true);
+        drawDistanceBar(c, p, card, has ? s.nextLimitDistanceM : -1, BLUE);
     }
 
     private static void drawCard(Canvas c, Paint p, RectF card, int bg) {
@@ -281,7 +288,7 @@ final class AutoDashboardRenderer {
         boolean critical = alert.level == DrivingAlert.Level.CRITICAL;
         int fg = critical ? WHITE : SIGN_INK;
         p.setStyle(Paint.Style.FILL);
-        p.setColor(critical ? RED : AMBER);
+        p.setColor(critical ? SIGN_RED : AMBER);
         c.drawRoundRect(box, 24, 24, p);
 
         // Warning triangle + short title only; the detail text is in the host alert.
@@ -294,7 +301,7 @@ final class AutoDashboardRenderer {
         p.setStyle(Paint.Style.FILL);
         p.setColor(fg);
         c.drawPath(tri, p);
-        drawCentered(c, p, "!", tx, ty + 14, 96, critical ? RED : AMBER, true);
+        drawCentered(c, p, "!", tx, ty + 14, 96, critical ? SIGN_RED : AMBER, true);
 
         float left = box.left + 196, w = box.right - 20 - left;
         String t = isBlank(alert.title) ? "" : alert.title;
@@ -333,7 +340,7 @@ final class AutoDashboardRenderer {
 
     private static void drawSign(Canvas c, Paint p, float cx, float cy, float r, int limit) {
         p.setStyle(Paint.Style.FILL);
-        p.setColor(RED);
+        p.setColor(SIGN_RED);
         c.drawCircle(cx, cy, r, p);
         p.setColor(WHITE);
         c.drawCircle(cx, cy, r * 0.76f, p);

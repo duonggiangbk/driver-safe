@@ -21,7 +21,7 @@ public class TiltGaugeView extends View {
 
     public TiltGaugeView(Context c, AttributeSet a) {
         super(c, a);
-        ground.setColor(0xFF7CFF4F);
+        ground.setColor(getContext().getColor(com.example.driversafe.R.color.lime));
         ground.setStrokeCap(Paint.Cap.ROUND);
         body.setColor(0xFFECEFF4);
         wheel.setColor(0xFF0B1220);
@@ -43,13 +43,13 @@ public class TiltGaugeView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight();
+        float h = getHeight(), w = Math.min(getWidth(), h * 1.9f);
         float d = getResources().getDisplayMetrics().density;
-        float cx = w / 2f, cy = h * 0.62f;
+        float cx = getWidth() / 2f, cy = h * 0.62f;
         c.save();
         c.rotate(-angleDeg, cx, cy);
         ground.setStrokeWidth(4 * d);
-        float half = w * 0.42f;
+        float half = Math.min(w * 0.42f, h * 0.6f);
         c.drawLine(cx - half, cy, cx + half, cy, ground);
         if (mode == MODE_SLOPE) drawSide(c, cx, cy, w * 0.5f);
         else drawRear(c, cx, cy, w * 0.32f);
